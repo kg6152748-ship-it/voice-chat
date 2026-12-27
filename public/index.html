@@ -3,12 +3,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <button id="join">Join</button>
 <button id="mute">Mute / Unmute</button>
+<button id="leave">Leave</button>
+<p id="status">Join दबाएँ</p>
 <audio id="remote" autoplay></audio>
 
 <script src="/socket.io/socket.io.js"></script>
 <script>
 let socket, stream, pc;
-const remote = document.getElementById('remote');
+const $ = id => document.getElementById(id);
+const say = t => $('status').textContent = t;
 
 function createPeer() {
   pc?.close();
@@ -16,16 +19,25 @@ function createPeer() {
     iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
   });
   stream.getTracks().forEach(t => pc.addTrack(t, stream));
-  pc.ontrack = e => remote.srcObject = e.streams[0];
+  pc.ontrack = e => {
+    $('remote').srcObject = e.streams[0];
+    $('remote').play().catch(() => {});
+  };
   pc.onicecandidate = e => {
     if (e.candidate) socket.emit('signal', { candidate: e.candidate });
   };
+  pc.onconnectionstatechange = () => say('Call: ' + pc.connectionState);
 }
 
-document.getElementById('join').onclick = async (e) => {
-  e.target.disabled = true;
+$('join').onclick = async () => {
+  $('join').disabled = true;
   stream = await navigator.mediaDevices.getUserMedia({ audio: true });
   socket = io();
+
+  socket.on('connect', () => {
+    say('Room में हैं, दोस्त का इंतज़ार...');
+    socket.emit('join', 'room1');
+  });
 
   socket.on('peer-joined', async () => {
     createPeer();
@@ -46,12 +58,14 @@ document.getElementById('join').onclick = async (e) => {
     }
   });
 
-  socket.on('peer-left', () => { pc?.close(); pc = null; });
-  socket.on('full', () => alert('Room भरा हुआ है'));
-  socket.emit('join', 'room1');
+  socket.on('peer-left', () => { pc?.close(); pc = null; say('दोस्त चला गया'); });
+  socket.on('full', () => say('Room भरा है, 1 मिनट बाद page reload करें'));
+  socket.on('disconnect', () => { pc?.close(); pc = null; say('Connection टूटा...'); });
 };
 
-document.getElementById('mute').onclick = () => {
+$('mute').onclick = () => {
   stream?.getAudioTracks().forEach(t => t.enabled = !t.enabled);
 };
+
+$('leave').onclick = () => location.reload();
 </script>
