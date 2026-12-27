@@ -1,0 +1,57 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<button id="join">Join</button>
+<button id="mute">Mute / Unmute</button>
+<audio id="remote" autoplay></audio>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+let socket, stream, pc;
+const remote = document.getElementById('remote');
+
+function createPeer() {
+  pc?.close();
+  pc = new RTCPeerConnection({
+    iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+  });
+  stream.getTracks().forEach(t => pc.addTrack(t, stream));
+  pc.ontrack = e => remote.srcObject = e.streams[0];
+  pc.onicecandidate = e => {
+    if (e.candidate) socket.emit('signal', { candidate: e.candidate });
+  };
+}
+
+document.getElementById('join').onclick = async (e) => {
+  e.target.disabled = true;
+  stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  socket = io();
+
+  socket.on('peer-joined', async () => {
+    createPeer();
+    await pc.setLocalDescription(await pc.createOffer());
+    socket.emit('signal', { sdp: pc.localDescription });
+  });
+
+  socket.on('signal', async ({ sdp, candidate }) => {
+    if (sdp?.type === 'offer') {
+      createPeer();
+      await pc.setRemoteDescription(sdp);
+      await pc.setLocalDescription(await pc.createAnswer());
+      socket.emit('signal', { sdp: pc.localDescription });
+    } else if (sdp) {
+      await pc.setRemoteDescription(sdp);
+    } else if (candidate) {
+      await pc?.addIceCandidate(candidate);
+    }
+  });
+
+  socket.on('peer-left', () => { pc?.close(); pc = null; });
+  socket.on('full', () => alert('Room भरा हुआ है'));
+  socket.emit('join', 'room1');
+};
+
+document.getElementById('mute').onclick = () => {
+  stream?.getAudioTracks().forEach(t => t.enabled = !t.enabled);
+};
+</script>
