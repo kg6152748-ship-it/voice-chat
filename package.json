@@ -1,0 +1,7 @@
+{
+  "dependencies": {
+    "express": "^4",
+    "socket.io": "^4"
+  },
+  "scripts": { "start": "node server.js" }
+}
