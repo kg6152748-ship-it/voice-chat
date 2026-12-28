@@ -1,99 +1,188 @@
 <!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<button id="join">Join</button>
-<button id="mute">Mute / Unmute</button>
-<button id="leave">Leave</button>
-<p id="status">Join दबाएँ</p>
-<audio id="remote" autoplay></audio>
+<title>Dosti Room</title>
+<style>
+* { box-sizing: border-box; margin: 0; font-family: sans-serif; }
+body { height: 100dvh; display: flex; flex-direction: column; color: #fff;
+  background: linear-gradient(#0b1140, #1d3a8f 55%, #2596b4); }
+header { display: flex; justify-content: space-between; align-items: center; padding: 12px; }
+header small { display: block; opacity: .7; }
+button { border: 0; border-radius: 30px; color: #fff; background: #ffffff26; font-size: 18px; padding: 10px 14px; }
+#seats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 0 10px; text-align: center; }
+.seat:first-child { grid-column: 1 / -1; }
+.circle { width: 62px; height: 62px; margin: 0 auto 4px; border-radius: 50%; background: #ffffff1f;
+  display: flex; align-items: center; justify-content: center; font-size: 24px; }
+.busy .circle { background: #ff8a3d; border: 3px solid #ffd76a; }
+.seat span { font-size: 12px; opacity: .85; display: block; overflow: hidden; white-space: nowrap; }
+#chat { flex: 1; overflow-y: auto; padding: 10px; }
+#chat p { width: fit-content; max-width: 85%; background: #00000040; border-radius: 14px;
+  padding: 8px 12px; margin-bottom: 8px; overflow-wrap: anywhere; }
+#chat b { color: #ffd76a; }
+footer { display: flex; gap: 6px; padding: 10px; }
+#text { flex: 1; min-width: 0; border: 0; border-radius: 30px; padding: 0 14px; font-size: 16px; }
+#start { position: fixed; inset: 0; background: #0b1140ee; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 14px; }
+#start input { padding: 12px; border-radius: 12px; border: 0; font-size: 18px; text-align: center; }
+#start button { background: #ff8a3d; padding: 12px 40px; }
+[hidden] { display: none !important; }
+</style>
+
+<header>
+  <div>🏠 <b>Dosti Room</b><small id="status">Join करें</small></div>
+  <button id="leave">⏻</button>
+</header>
+<div id="seats"></div>
+<div id="chat"></div>
+<footer>
+  <button id="speaker">🔊</button>
+  <button id="mic">🔇</button>
+  <input id="text" placeholder="Message">
+  <button id="emoji">😊</button>
+  <button id="send">➤</button>
+</footer>
+<div id="start">
+  <h2>🎙️ Dosti Room</h2>
+  <input id="name" maxlength="20" placeholder="अपना नाम लिखें">
+  <button id="join">Join</button>
+</div>
 
 <script src="/socket.io/socket.io.js"></script>
 <script>
-let socket, stream, pc;
 const $ = id => document.getElementById(id);
-const say = t => $('status').textContent = t;
+const peers = {};
+let socket, stream, seats = {}, micOn = false, soundOn = true, count = 0;
 
-function createPeer() {
-  pc?.close();
-  pc = new RTCPeerConnection({
-    iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
-  });
+function addMessage({ name, text }) {
+  const p = document.createElement('p');
+  if (name) {
+    const b = document.createElement('b');
+    b.textContent = name + ': ';
+    p.append(b);
+  }
+  p.append(text);
+  $('chat').append(p);
+  $('chat').scrollTop = $('chat').scrollHeight;
+}
+
+function mySeat() {
+  return Object.values(seats).some(s => s.id === socket?.id);
+}
+
+function updateMic() {
+  const on = micOn && mySeat();
+  stream?.getAudioTracks().forEach(t => t.enabled = on);
+  $('mic').textContent = on ? '🎤' : '🔇';
+}
+
+function drawSeats() {
+  $('seats').replaceChildren(...Array.from({ length: 9 }, (_, n) => {
+    const s = seats[n];
+    const d = document.createElement('div');
+    d.className = 'seat' + (s ? ' busy' : '');
+    const c = document.createElement('div');
+    c.className = 'circle';
+    c.textContent = s ? s.name.slice(0, 1).toUpperCase() : (n ? '🎙️' : '👑');
+    const label = document.createElement('span');
+    label.textContent = s ? s.name : (n || 'Host');
+    d.append(c, label);
+    d.onclick = () => { if (!s && socket) { micOn = true; socket.emit('seat', n); } };
+    return d;
+  }));
+}
+
+function closePeer(id) {
+  if (!peers[id]) return;
+  peers[id].pc.close();
+  peers[id].audio.remove();
+  delete peers[id];
+}
+
+function getPeer(id) {
+  if (peers[id]) return peers[id];
+  const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+  const audio = document.createElement('audio');
+  audio.autoplay = true;
+  audio.muted = !soundOn;
+  document.body.append(audio);
   stream.getTracks().forEach(t => pc.addTrack(t, stream));
-  pc.ontrack = e => {
-    $('remote').srcObject = e.streams[0];
-    $('remote').play().catch(() => {});
+  pc.ontrack = e => { audio.srcObject = e.streams[0]; audio.play().catch(() => {}); };
+  pc.onicecandidate = e => { if (e.candidate) socket.emit('signal', { to: id, candidate: e.candidate }); };
+  pc.onconnectionstatechange = () => {
+    if (pc.connectionState === 'failed') addMessage({ text: 'एक user से आवाज़ connect नहीं हुई' });
   };
-  pc.onicecandidate = e => {
-    if (e.candidate) socket.emit('signal', { candidate: e.candidate });
-  };
-  pc.onconnectionstatechange = () => say('Call: ' + pc.connectionState);
+  return peers[id] = { pc, audio, queue: Promise.resolve() };
+}
+
+async function handleSignal(pc, { from, sdp, candidate }) {
+  if (sdp) {
+    await pc.setRemoteDescription(sdp);
+    if (sdp.type === 'offer') {
+      await pc.setLocalDescription(await pc.createAnswer());
+      socket.emit('signal', { to: from, sdp: pc.localDescription });
+    }
+  } else if (candidate) {
+    await pc.addIceCandidate(candidate);
+  }
+}
+
+async function keepAwake() {
+  try { await navigator.wakeLock.request('screen'); } catch (e) {}
 }
 
 $('join').onclick = async () => {
-  $('join').disabled = true;
-  stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  const name = $('name').value.trim() || 'Guest';
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+  } catch (e) {
+    return alert('Mic की permission दें');
+  }
+  updateMic();
+  $('start').hidden = true;
+  keepAwake();
   socket = io();
-
-  socket.on('connect', () => {
-    say('Room में हैं, दोस्त का इंतज़ार...');
-    socket.emit('join', 'room1');
-  });
-
-  socket.on('peer-joined', async () => {
-    createPeer();
-    await pc.setLocalDescription(await pc.createOffer());
-    socket.emit('signal', { sdp: pc.localDescription });
-  });
-
-  socket.on('signal', async ({ sdp, candidate }) => {
-    if (sdp?.type === 'offer') {
-      createPeer();
-      await pc.setRemoteDescription(sdp);
-      await pc.setLocalDescription(await pc.createAnswer());
-      socket.emit('signal', { sdp: pc.localDescription });
-    } else if (sdp) {
-      await pc.setRemoteDescription(sdp);
-    } else if (candidate) {
-      await pc?.addIceCandidate(candidate);
+  socket.on('connect', () => socket.emit('join', name));
+  socket.on('welcome', async ids => {
+    for (const id of ids) {
+      const { pc } = getPeer(id);
+      await pc.setLocalDescription(await pc.createOffer());
+      socket.emit('signal', { to: id, sdp: pc.localDescription });
     }
   });
-
-  socket.on('peer-left', () => { pc?.close(); pc = null; say('दोस्त चला गया'); });
-  socket.on('full', () => say('Room भरा है, 1 मिनट बाद page reload करें'));
-  socket.on('disconnect', () => { pc?.close(); pc = null; say('Connection टूटा...'); });
+  socket.on('signal', msg => {
+    const peer = getPeer(msg.from);
+    peer.queue = peer.queue.then(() => handleSignal(peer.pc, msg)).catch(console.error);
+  });
+  socket.on('seats', s => { seats = s; drawSeats(); updateMic(); });
+  socket.on('count', n => { count = n; $('status').textContent = 'Online: ' + count; });
+  socket.on('chat', addMessage);
+  socket.on('left', closePeer);
+  socket.on('full', () => $('status').textContent = 'Room भरा है');
+  socket.on('disconnect', () => {
+    Object.keys(peers).forEach(closePeer);
+    $('status').textContent = 'Connection टूटा...';
+  });
 };
 
-$('mute').onclick = () => {
-  stream?.getAudioTracks().forEach(t => t.enabled = !t.enabled);
+$('mic').onclick = () => {
+  if (!mySeat()) return addMessage({ text: 'बोलने के लिए पहले कोई seat दबाएँ' });
+  micOn = !micOn;
+  updateMic();
 };
-
+$('speaker').onclick = () => {
+  soundOn = !soundOn;
+  Object.values(peers).forEach(p => p.audio.muted = !soundOn);
+  $('speaker').textContent = soundOn ? '🔊' : '🔈';
+};
+$('send').onclick = () => {
+  const t = $('text').value.trim();
+  if (t && socket) { socket.emit('chat', t); $('text').value = ''; }
+};
+$('text').onkeydown = e => { if (e.key === 'Enter') $('send').click(); };
+$('emoji').onclick = () => socket?.emit('chat', '😊');
 $('leave').onclick = () => location.reload();
-</script>
-<h3>Comments</h3>
-<div id="messages"></div>
-<input id="text" placeholder="Message लिखें">
-<button id="send">Send</button>
-
-<script>
-let chatReady = false;
-function addMessage(t) {
-  const p = document.createElement('p');
-  p.textContent = t;
-  document.getElementById('messages').appendChild(p);
-}
-setInterval(() => {
-  if (socket && !chatReady) {
-    socket.on('chat', t => addMessage('दोस्त: ' + t));
-    chatReady = true;
-  }
-}, 300);
-document.getElementById('send').onclick = () => {
-  const box = document.getElementById('text');
-  const t = box.value.trim();
-  if (!t) return;
-  if (!socket) return alert('पहले Join दबाएँ');
-  socket.emit('chat', t);
-  addMessage('आप: ' + t);
-  box.value = '';
-};
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && stream) keepAwake();
+});
+drawSeats();
 </script>
