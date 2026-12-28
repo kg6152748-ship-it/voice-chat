@@ -44,14 +44,31 @@ footer { display: flex; gap: 6px; padding: 10px; }
 <div id="start">
   <h2>🎙️ Dosti Room</h2>
   <input id="name" maxlength="20" placeholder="अपना नाम लिखें">
-  <button id="join">Join</button>
+  <div id="gbtn"></div>
+  <small id="who">पहले Google से login करें</small>
+  <button id="join" hidden>Join</button>
 </div>
 
 <script src="/socket.io/socket.io.js"></script>
+<script src="https://accounts.google.com/gsi/client" async onload="startGoogle()"></script>
 <script>
 const $ = id => document.getElementById(id);
 const peers = {};
 let socket, stream, seats = {}, micOn = false, soundOn = true, count = 0;
+let token, session;
+
+function startGoogle() {
+  google.accounts.id.initialize({
+    client_id: '301417008269-ok4vgbcqlmf5mhj88q6p04ki7a2k1phd.apps.googleusercontent.com',
+    callback: r => {
+      token = r.credential;
+      $('gbtn').hidden = true;
+      $('who').textContent = 'Login हो गया ✅ अब Join दबाएँ';
+      $('join').hidden = false;
+    }
+  });
+  google.accounts.id.renderButton($('gbtn'), { theme: 'filled_blue', size: 'large', shape: 'pill' });
+}
 
 function addMessage({ name, text }) {
   const p = document.createElement('p');
@@ -131,7 +148,7 @@ async function keepAwake() {
 }
 
 $('join').onclick = async () => {
-  const name = $('name').value.trim() || 'Guest';
+  const name = $('name').value.trim(); // खाली हो तो Google वाला नाम
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
   } catch (e) {
@@ -141,7 +158,9 @@ $('join').onclick = async () => {
   $('start').hidden = true;
   keepAwake();
   socket = io();
-  socket.on('connect', () => socket.emit('join', name));
+  socket.on('connect', () => socket.emit('join', { token, session, name }));
+  socket.on('session', s => session = s);
+  socket.on('authfail', () => { alert('Login दोबारा करें'); location.reload(); });
   socket.on('welcome', async ids => {
     for (const id of ids) {
       const { pc } = getPeer(id);
