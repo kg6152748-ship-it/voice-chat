@@ -61,9 +61,13 @@ app.post('/rooms', async (req, res) => {
     const user = await sessionUser(req.body?.session);
     if (!user) return res.status(401).json({ error: 'login' });
     const mine = await myRoom(user);
-    const rooms = (await db('HVALS', 'rooms')).map(x => publicRoom(JSON.parse(x)));
-    rooms.sort((a, b) => b.online - a.online);
-    res.json({ mine: mine && publicRoom(mine), rooms: rooms.slice(0, 50) });
+    const all = (await db('HVALS', 'rooms')).map(x => JSON.parse(x));
+    all.sort((a, b) => online(b.id) - online(a.id) || (b.created || 0) - (a.created || 0));
+    const rooms = await Promise.all(all.slice(0, 40).map(async r => {
+      const p = await getProfile(r.owner); // card पर मालिक का नाम और photo
+      return { ...publicRoom(r), created: r.created || 0, owner: p?.name || 'Guest', photo: p?.photo || '' };
+    }));
+    res.json({ mine: mine && publicRoom(mine), rooms });
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: 'db' });
@@ -84,7 +88,7 @@ app.post('/room', async (req, res) => {
     } else {
       let added = 0;
       for (let i = 0; i < 5 && !added; i++) {
-        room = { id: String(crypto.randomInt(100000, 1000000)), name, owner: user };
+        room = { id: String(crypto.randomInt(100000, 1000000)), name, owner: user, created: Date.now() };
         added = await db('HSETNX', 'rooms', room.id, JSON.stringify(room));
       }
       if (!added) throw new Error('room id नहीं बनी');
