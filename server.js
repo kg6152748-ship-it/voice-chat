@@ -7,27 +7,51 @@ const server = http.createServer(app);
 const io = new Server(server);
 app.use(express.static('public'));
 
+const ROOM = 'room1';
+const seats = {};
+
 io.on('connection', socket => {
-  socket.on('join', room => {
-    const count = io.sockets.adapter.rooms.get(room)?.size || 0;
-    if (count >= 2) return socket.emit('full');
-    socket.join(room);
-    socket.data.room = room;
-    socket.to(room).emit('peer-joined');
+  const inRoom = () => socket.rooms.has(ROOM);
+  const sendSeats = () => io.to(ROOM).emit('seats', seats);
+  const freeSeat = () => {
+    for (const n in seats) if (seats[n].id === socket.id) delete seats[n];
+  };
+
+  socket.on('join', name => {
+    if (inRoom()) return;
+    const peers = [...(io.sockets.adapter.rooms.get(ROOM) || [])];
+    if (peers.length >= 9) return socket.emit('full');
+    socket.data.name = String(name || 'Guest').slice(0, 20);
+    socket.join(ROOM);
+    socket.emit('welcome', peers);
+    sendSeats();
+    io.to(ROOM).emit('count', peers.length + 1);
+    io.to(ROOM).emit('chat', { text: socket.data.name + ' room में आए' });
   });
 
-  socket.on('signal', data => {
-    if (socket.data.room) socket.to(socket.data.room).emit('signal', data);
+  socket.on('seat', n => {
+    if (!inRoom() || !Number.isInteger(n) || n < 0 || n > 8 || seats[n]) return;
+    freeSeat();
+    seats[n] = { id: socket.id, name: socket.data.name };
+    sendSeats();
+  });
+
+  socket.on('signal', msg => {
+    if (!inRoom() || !msg || !io.sockets.adapter.rooms.get(ROOM).has(msg.to)) return;
+    io.to(msg.to).emit('signal', { from: socket.id, sdp: msg.sdp, candidate: msg.candidate });
+  });
+
+  socket.on('chat', text => {
+    if (inRoom()) io.to(ROOM).emit('chat', { name: socket.data.name, text: String(text).slice(0, 300) });
   });
 
   socket.on('disconnect', () => {
-    if (socket.data.room) socket.to(socket.data.room).emit('peer-left');
+    if (!socket.data.name) return;
+    freeSeat();
+    sendSeats();
+    io.to(ROOM).emit('left', socket.id);
+    io.to(ROOM).emit('count', io.sockets.adapter.rooms.get(ROOM)?.size || 0);
   });
 });
 
 server.listen(process.env.PORT || 3000);
-io.on('connection', socket => {
-  socket.on('chat', text => {
-    if (socket.data.room) socket.to(socket.data.room).emit('chat', String(text).slice(0, 500));
-  });
-});
