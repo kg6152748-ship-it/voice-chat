@@ -1,6 +1,12 @@
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
+const crypto = require('crypto');
+const { OAuth2Client } = require('google-auth-library');
+
+const CLIENT_ID = '301417008269-ok4vgbcqlmf5mhj88q6p04ki7a2k1phd.apps.googleusercontent.com';
+const google = new OAuth2Client(CLIENT_ID);
+const sessions = new Map(); // login के बाद की पहचान (reconnect के लिए)
 
 const app = express();
 const server = http.createServer(app);
@@ -17,11 +23,30 @@ io.on('connection', socket => {
     for (const n in seats) if (seats[n].id === socket.id) delete seats[n];
   };
 
-  socket.on('join', name => {
-    if (inRoom()) return;
+  let joining = false;
+  socket.on('join', async data => {
+    if (inRoom() || joining || !data) return;
+    joining = true;
+    let session = data.session;
+    let name = sessions.get(session);
+    if (!name) {
+      try {
+        const ticket = await google.verifyIdToken({ idToken: String(data.token), audience: CLIENT_ID });
+        const user = ticket.getPayload();
+        name = String(data.name || user.given_name || user.name || 'Guest').slice(0, 20);
+        session = crypto.randomUUID();
+        sessions.set(session, name);
+      } catch (e) {
+        joining = false;
+        return socket.emit('authfail');
+      }
+    }
+    joining = false;
+    if (!socket.connected) return;
+    socket.emit('session', session);
     const peers = [...(io.sockets.adapter.rooms.get(ROOM) || [])];
     if (peers.length >= 9) return socket.emit('full');
-    socket.data.name = String(name || 'Guest').slice(0, 20);
+    socket.data.name = name;
     socket.join(ROOM);
     socket.emit('welcome', peers);
     sendSeats();
