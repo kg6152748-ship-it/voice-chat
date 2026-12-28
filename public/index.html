@@ -69,3 +69,31 @@ $('mute').onclick = () => {
 
 $('leave').onclick = () => location.reload();
 </script>
+<h3>Comments</h3>
+<div id="messages"></div>
+<input id="text" placeholder="Message लिखें">
+<button id="send">Send</button>
+
+<script>
+let chatReady = false;
+function addMessage(t) {
+  const p = document.createElement('p');
+  p.textContent = t;
+  document.getElementById('messages').appendChild(p);
+}
+setInterval(() => {
+  if (socket && !chatReady) {
+    socket.on('chat', t => addMessage('दोस्त: ' + t));
+    chatReady = true;
+  }
+}, 300);
+document.getElementById('send').onclick = () => {
+  const box = document.getElementById('text');
+  const t = box.value.trim();
+  if (!t) return;
+  if (!socket) return alert('पहले Join दबाएँ');
+  socket.emit('chat', t);
+  addMessage('आप: ' + t);
+  box.value = '';
+};
+</script>
