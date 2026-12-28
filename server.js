@@ -16,8 +16,16 @@ if (!DB_ON) console.warn('Database नहीं जुड़ा: restart पर 
 
 async function db(...cmd) {
   if (!DB_ON) {
-    if (cmd[0] === 'SET') memory.set(cmd[1], cmd[2]);
-    return memory.get(cmd[1]) ?? null;
+    const [c, key, a, b] = cmd;
+    if (c === 'SET') memory.set(key, a);
+    if (c === 'GET' || c === 'SET') return memory.get(key) ?? null;
+    const hash = memory.get(key) || new Map();
+    memory.set(key, hash);
+    if (c === 'HVALS') return [...hash.values()];
+    if (c === 'HGET') return hash.get(a) ?? null;
+    if (c === 'HSETNX' && hash.has(a)) return 0;
+    hash.set(a, b);
+    return 1;
   }
   const res = await fetch(DB_URL, {
     method: 'POST',
@@ -31,6 +39,14 @@ async function db(...cmd) {
 
 const getProfile = async id => JSON.parse(await db('GET', 'user:' + id));
 const saveProfile = (id, p) => db('SET', 'user:' + id, JSON.stringify(p));
+const getRoom = async id => JSON.parse(await db('HGET', 'rooms', String(id)));
+const myRoom = async user => {
+  const id = await db('GET', 'owner:' + user);
+  return id ? getRoom(id) : null;
+};
+const channel = id => 'r:' + id;
+const online = id => io.sockets.adapter.rooms.get(channel(id))?.size || 0;
+const publicRoom = r => ({ id: r.id, name: r.name, online: online(r.id) }); // owner की ID बाहर नहीं भेजते
 const sessionUser = s => (typeof s === 'string' ? db('GET', 'session:' + s) : null);
 
 const app = express();
@@ -38,6 +54,48 @@ const server = http.createServer(app);
 const io = new Server(server);
 app.use(express.static('public'));
 app.use(express.json({ limit: '100kb' }));
+
+// सभी rooms की list और अपना room
+app.post('/rooms', async (req, res) => {
+  try {
+    const user = await sessionUser(req.body?.session);
+    if (!user) return res.status(401).json({ error: 'login' });
+    const mine = await myRoom(user);
+    const rooms = (await db('HVALS', 'rooms')).map(x => publicRoom(JSON.parse(x)));
+    rooms.sort((a, b) => b.online - a.online);
+    res.json({ mine: mine && publicRoom(mine), rooms: rooms.slice(0, 50) });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: 'db' });
+  }
+});
+
+// अपना room बनाएँ या उसका नाम बदलें (हर user का एक room)
+app.post('/room', async (req, res) => {
+  try {
+    const user = await sessionUser(req.body?.session);
+    if (!user) return res.status(401).json({ error: 'login' });
+    const name = String(req.body.name || '').trim().slice(0, 30);
+    if (!name) return res.status(400).json({ error: 'bad' });
+    let room = await myRoom(user);
+    if (room) {
+      room.name = name;
+      await db('HSET', 'rooms', room.id, JSON.stringify(room));
+    } else {
+      let added = 0;
+      for (let i = 0; i < 5 && !added; i++) {
+        room = { id: String(crypto.randomInt(100000, 1000000)), name, owner: user };
+        added = await db('HSETNX', 'rooms', room.id, JSON.stringify(room));
+      }
+      if (!added) throw new Error('room id नहीं बनी');
+      await db('SET', 'owner:' + user, room.id);
+    }
+    res.json(publicRoom(room));
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: 'db' });
+  }
+});
 
 // Google login: हर Google account की अपनी profile
 app.post('/login', async (req, res) => {
@@ -80,74 +138,74 @@ app.post('/profile', async (req, res) => {
   }
 });
 
-const ROOM = 'room1';
-const seats = {};
+const allSeats = {}; // हर room की अपनी seats
 
 io.on('connection', socket => {
-  const inRoom = () => socket.rooms.has(ROOM);
-  const sendSeats = () => io.to(ROOM).emit('seats', seats);
+  const room = () => socket.data.room;
+  const inRoom = () => Boolean(room()) && socket.rooms.has(channel(room()));
+  const toRoom = () => io.to(channel(room()));
+  const seats = () => (allSeats[room()] ||= {});
+  const sendSeats = () => toRoom().emit('seats', seats());
   const freeSeat = () => {
-    for (const n in seats) if (seats[n].id === socket.id) delete seats[n];
+    for (const n in seats()) if (seats()[n].id === socket.id) delete seats()[n];
   };
 
   let joining = false;
   socket.on('join', async data => {
     if (inRoom() || joining || !data) return;
     joining = true;
-    let profile;
+    let user, profile, target;
     try {
-      const id = await sessionUser(data.session);
-      profile = id && await getProfile(id);
+      user = await sessionUser(data.session);
+      profile = user && await getProfile(user);
+      target = profile && await getRoom(data.room);
     } catch (e) {
       console.error(e);
     }
-    if (!profile) {
-      joining = false;
-      return socket.emit('authfail');
-    }
     joining = false;
+    if (!profile) return socket.emit('authfail');
+    if (!target) return socket.emit('noroom');
     if (!socket.connected) return;
-    const peers = [...(io.sockets.adapter.rooms.get(ROOM) || [])];
+    const peers = [...(io.sockets.adapter.rooms.get(channel(target.id)) || [])];
     if (peers.length >= 9) return socket.emit('full');
-    socket.data.name = profile.name;
-    socket.data.photo = profile.photo;
-    socket.join(ROOM);
+    socket.data = { name: profile.name, photo: profile.photo, room: target.id, host: target.owner === user };
+    socket.join(channel(target.id));
     socket.emit('welcome', peers);
     sendSeats();
-    io.to(ROOM).emit('count', peers.length + 1);
-    io.to(ROOM).emit('chat', { text: socket.data.name + ' room में आए' });
+    toRoom().emit('count', peers.length + 1);
+    toRoom().emit('chat', { text: profile.name + ' room में आए' });
   });
 
   socket.on('seat', n => {
-    if (!inRoom() || !Number.isInteger(n) || n < 0 || n > 8 || seats[n]) return;
+    if (!inRoom() || !Number.isInteger(n) || n < 0 || n > 8 || seats()[n]) return;
+    if (n === 0 && !socket.data.host) return; // Host seat सिर्फ़ room के मालिक की
     freeSeat();
-    seats[n] = { id: socket.id, name: socket.data.name, photo: socket.data.photo };
+    seats()[n] = { id: socket.id, name: socket.data.name, photo: socket.data.photo };
     sendSeats();
   });
 
   socket.on('signal', msg => {
-    if (!inRoom() || !msg || !io.sockets.adapter.rooms.get(ROOM).has(msg.to)) return;
+    if (!inRoom() || !msg || !io.sockets.adapter.rooms.get(channel(room())).has(msg.to)) return;
     io.to(msg.to).emit('signal', { from: socket.id, sdp: msg.sdp, candidate: msg.candidate });
   });
 
   socket.on('chat', text => {
-    if (inRoom()) io.to(ROOM).emit('chat', { name: socket.data.name, text: String(text).slice(0, 300) });
+    if (inRoom()) toRoom().emit('chat', { name: socket.data.name, text: String(text).slice(0, 300) });
+  });
+
+  socket.on('react', i => {
+    if (!inRoom() || !Number.isInteger(i) || i < 0 || i > 9) return;
+    toRoom().emit('react', { id: socket.id, i, dice: 1 + Math.floor(Math.random() * 6) });
   });
 
   socket.on('disconnect', () => {
-    if (!socket.data.name) return;
+    if (!room()) return;
     freeSeat();
     sendSeats();
-    io.to(ROOM).emit('left', socket.id);
-    io.to(ROOM).emit('count', io.sockets.adapter.rooms.get(ROOM)?.size || 0);
+    toRoom().emit('left', socket.id);
+    toRoom().emit('count', online(room()));
+    if (!online(room())) delete allSeats[room()];
   });
 });
 
 server.listen(process.env.PORT || 3000);
-io.on('connection', socket => {
-  socket.on('react', i => {
-    if (!socket.rooms.has(ROOM) || !Number.isInteger(i) || i < 0 || i > 9) return;
-    const dice = 1 + Math.floor(Math.random() * 6);
-    io.to(ROOM).emit('react', { id: socket.id, i, dice });
-  });
-});
