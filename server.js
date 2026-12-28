@@ -26,3 +26,8 @@ io.on('connection', socket => {
 });
 
 server.listen(process.env.PORT || 3000);
+io.on('connection', socket => {
+  socket.on('chat', text => {
+    if (socket.data.room) socket.to(socket.data.room).emit('chat', String(text).slice(0, 500));
+  });
+});
