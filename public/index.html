@@ -186,3 +186,57 @@ document.addEventListener('visibilitychange', () => {
 });
 drawSeats();
 </script>
+<style>
+.circle { position: relative; }
+#panel { position: fixed; left: 0; right: 0; bottom: 0; background: #f4f4f6; color: #222;
+  border-radius: 20px 20px 0 0; padding: 16px 8px; display: grid;
+  grid-template-columns: repeat(5, 1fr); gap: 12px; z-index: 5; }
+#panel button { background: none; color: #222; padding: 0; font-size: 34px; }
+#panel small { display: block; font-size: 12px; }
+.react { position: absolute; inset: -6px; display: flex; align-items: center; justify-content: center;
+  font-size: 46px; font-style: normal; animation: pop .7s ease-in-out infinite alternate; }
+@keyframes pop { from { transform: scale(.8) rotate(-10deg); } to { transform: scale(1.2) rotate(10deg); } }
+</style>
+<div id="panel" hidden></div>
+<script>
+const reactions = [['✊','Guess'],['🎲','Dice'],['🎰','Lucky'],['😄','Smile'],['😭','Cry'],
+  ['✋','Hand'],['📣','Follow'],['🫰','Love'],['👍','Like'],['👋','Bye']];
+
+reactions.forEach(([icon, title], i) => {
+  const b = document.createElement('button');
+  const s = document.createElement('small');
+  s.textContent = title;
+  b.append(icon, s);
+  b.onclick = () => {
+    $('panel').hidden = true;
+    if (!socket || !mySeat()) return addMessage({ text: 'Emoji के लिए पहले कोई seat दबाएँ' });
+    socket.emit('react', i);
+  };
+  $('panel').append(b);
+});
+
+$('emoji').onclick = e => { e.stopPropagation(); $('panel').hidden = !$('panel').hidden; };
+document.addEventListener('click', e => {
+  if (!$('panel').contains(e.target)) $('panel').hidden = true;
+});
+
+function showReaction({ id, i, dice }) {
+  const n = Object.keys(seats).find(k => seats[k].id === id);
+  if (n === undefined) return;
+  const circle = $('seats').children[n].querySelector('.circle');
+  circle.querySelector('.react')?.remove();
+  const el = document.createElement('i');
+  el.className = 'react';
+  el.textContent = i === 1 ? '⚀⚁⚂⚃⚄⚅'[dice - 1] : reactions[i][0];
+  circle.append(el);
+  setTimeout(() => el.remove(), 3000);
+}
+
+let reactReady = false;
+setInterval(() => {
+  if (socket && !reactReady) {
+    socket.on('react', showReaction);
+    reactReady = true;
+  }
+}, 300);
+</script>
