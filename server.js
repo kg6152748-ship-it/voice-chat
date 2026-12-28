@@ -55,3 +55,10 @@ io.on('connection', socket => {
 });
 
 server.listen(process.env.PORT || 3000);
+io.on('connection', socket => {
+  socket.on('react', i => {
+    if (!socket.rooms.has(ROOM) || !Number.isInteger(i) || i < 0 || i > 9) return;
+    const dice = 1 + Math.floor(Math.random() * 6);
+    io.to(ROOM).emit('react', { id: socket.id, i, dice });
+  });
+});
