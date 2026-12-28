@@ -25,6 +25,10 @@ footer { display: flex; gap: 6px; padding: 10px; }
   align-items: center; justify-content: center; gap: 14px; }
 #start input { padding: 12px; border-radius: 12px; border: 0; font-size: 18px; text-align: center; }
 #start button { background: #ff8a3d; padding: 12px 40px; }
+.circle img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+#profile { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+#preview { width: 96px; height: 96px; border-radius: 50%; object-fit: cover; background: #ffffff1f; cursor: pointer; }
+#start #save { background: #2596b4; }
 [hidden] { display: none !important; }
 </style>
 
@@ -43,10 +47,16 @@ footer { display: flex; gap: 6px; padding: 10px; }
 </footer>
 <div id="start">
   <h2>🎙️ Dosti Room</h2>
-  <input id="name" maxlength="20" placeholder="अपना नाम लिखें">
   <div id="gbtn"></div>
   <small id="who">पहले Google से login करें</small>
-  <button id="join" hidden>Join</button>
+  <div id="profile" hidden>
+    <img id="preview" alt="Profile photo">
+    <small>Photo बदलने के लिए उस पर दबाएँ</small>
+    <input id="file" type="file" accept="image/*" hidden>
+    <input id="name" maxlength="20" placeholder="अपना नाम लिखें">
+    <button id="save">Save</button>
+    <button id="join">Join</button>
+  </div>
 </div>
 
 <script src="/socket.io/socket.io.js"></script>
@@ -55,16 +65,44 @@ footer { display: flex; gap: 6px; padding: 10px; }
 const $ = id => document.getElementById(id);
 const peers = {};
 let socket, stream, seats = {}, micOn = false, soundOn = true, count = 0;
-let token, session;
+let session, photo = '';
+const blank = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><text x="12" y="17" font-size="14" text-anchor="middle">👤</text></svg>');
+
+async function post(url, body) {
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!res.ok) throw new Error(res.status);
+  return res.json();
+}
+
+async function saveProfile() {
+  try {
+    const p = await post('/profile', { session, name: $('name').value, photo });
+    $('name').value = p.name;
+    $('who').textContent = 'Profile save हो गई ✅';
+    return true;
+  } catch (e) {
+    $('who').textContent = e.message === '401' ? 'Page refresh करके दोबारा login करें' : 'Save नहीं हुआ, नाम जाँचकर फिर कोशिश करें';
+    return false;
+  }
+}
 
 function startGoogle() {
   google.accounts.id.initialize({
     client_id: '301417008269-ok4vgbcqlmf5mhj88q6p04ki7a2k1phd.apps.googleusercontent.com',
-    callback: r => {
-      token = r.credential;
-      $('gbtn').hidden = true;
-      $('who').textContent = 'Login हो गया ✅ अब Join दबाएँ';
-      $('join').hidden = false;
+    callback: async r => {
+      $('who').textContent = 'Profile खुल रही है...';
+      try {
+        const p = await post('/login', { token: r.credential });
+        session = p.session;
+        photo = p.photo;
+        $('name').value = p.name;
+        $('preview').src = photo || blank;
+        $('gbtn').hidden = true;
+        $('profile').hidden = false;
+        $('who').textContent = p.saved ? 'Login हो गया ✅' : '⚠️ Database नहीं जुड़ा, profile बाद में मिट जाएगी';
+      } catch (e) {
+        $('who').textContent = 'Login नहीं हुआ, दोबारा कोशिश करें';
+      }
     }
   });
   google.accounts.id.renderButton($('gbtn'), { theme: 'filled_blue', size: 'large', shape: 'pill' });
@@ -99,7 +137,14 @@ function drawSeats() {
     d.className = 'seat' + (s ? ' busy' : '');
     const c = document.createElement('div');
     c.className = 'circle';
-    c.textContent = s ? s.name.slice(0, 1).toUpperCase() : (n ? '🎙️' : '👑');
+    if (s?.photo) {
+      const img = document.createElement('img');
+      img.src = s.photo;
+      img.alt = '';
+      c.append(img);
+    } else {
+      c.textContent = s ? s.name.slice(0, 1).toUpperCase() : (n ? '🎙️' : '👑');
+    }
     const label = document.createElement('span');
     label.textContent = s ? s.name : (n || 'Host');
     d.append(c, label);
@@ -147,8 +192,27 @@ async function keepAwake() {
   try { await navigator.wakeLock.request('screen'); } catch (e) {}
 }
 
+$('preview').onclick = () => $('file').click();
+$('file').onchange = async () => {
+  const f = $('file').files[0];
+  if (!f) return;
+  try {
+    const bmp = await createImageBitmap(f);
+    const side = Math.min(bmp.width, bmp.height);
+    const c = document.createElement('canvas');
+    c.width = c.height = 160;
+    c.getContext('2d').drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, 160, 160);
+    photo = c.toDataURL('image/jpeg', 0.8);
+    $('preview').src = photo;
+    $('who').textContent = 'अब Save दबाएँ';
+  } catch (e) {
+    $('who').textContent = 'यह photo नहीं खुली, दूसरी चुनें';
+  }
+};
+$('save').onclick = saveProfile;
+
 $('join').onclick = async () => {
-  const name = $('name').value.trim(); // खाली हो तो Google वाला नाम
+  if (!await saveProfile()) return;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
   } catch (e) {
@@ -158,8 +222,7 @@ $('join').onclick = async () => {
   $('start').hidden = true;
   keepAwake();
   socket = io();
-  socket.on('connect', () => socket.emit('join', { token, session, name }));
-  socket.on('session', s => session = s);
+  socket.on('connect', () => socket.emit('join', { session }));
   socket.on('authfail', () => { alert('Login दोबारा करें'); location.reload(); });
   socket.on('welcome', async ids => {
     for (const id of ids) {
