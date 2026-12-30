@@ -142,6 +142,19 @@ app.post('/profile', async (req, res) => {
   }
 });
 
+// practice coins: हर user को शुरू में 1 करोड़ (10M)
+const balance = async u => Number(await db('GET', 'coins:' + u) ?? 10000000);
+app.post('/wallet', async (req, res) => {
+  try {
+    const user = await sessionUser(req.body?.session);
+    if (!user) return res.status(401).json({ error: 'login' });
+    res.json({ coins: await balance(user) });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: 'db' });
+  }
+});
+
 const allSeats = {}; // हर room की अपनी seats
 const cfg = {}; // हर room की settings
 const tries = {}; // गलत password की गिनती
@@ -273,9 +286,16 @@ io.on('connection', socket => {
   });
 
   let lastGift = 0;
-  socket.on('gift', i => {
+  socket.on('gift', async i => {
     if (!inRoom() || !GIFTS[i] || Date.now() - lastGift < 500) return;
     lastGift = Date.now();
+    try {
+      const have = await balance(socket.data.user);
+      if (have < GIFTS[i]) return socket.emit('chat', { text: 'Wallet में coins कम हैं' });
+      await db('SET', 'coins:' + socket.data.user, have - GIFTS[i]);
+    } catch (e) {
+      return console.error(e);
+    }
     const { r, view } = rocketState(room());
     const me = r.pts.get(socket.data.user) || { name: socket.data.name, coins: 0 };
     me.coins += GIFTS[i];
