@@ -7,6 +7,8 @@ function wireSettings(sock) {
   sock.on('settings', s => {
     now = s;
     seatMode = s.mode;
+    document.querySelector('header b').textContent = s.name;
+    q('chat').dataset.room = s.name;
     drawSeats();
     q('gear').hidden = !s.host;
     q('gear').onclick = () => openPanel(sock, now);
@@ -20,6 +22,7 @@ function wireSettings(sock) {
   });
   sock.on('disconnect', () => {
     seatMode = 9;
+    document.querySelector('header b').textContent = 'Dosti Room';
     q('gear').hidden = true;
     q('setbox')?.remove();
   });
@@ -36,6 +39,8 @@ function openPanel(sock, s) {
     #setbox button { padding: 12px; border: 0; border-radius: 12px; background: #eef0f5; color: #222; }
     #setbox button.on, #setbox #s_save { background: #00d9d0; color: #fff; }
     #setbox img { width: 80px; height: 80px; border-radius: 12px; object-fit: cover; justify-self: center; background: #eef0f5; }
+    #setbox .dots { display: grid; gap: 4px; justify-content: center; margin-top: 4px; }
+    #setbox .dots i { width: 14px; height: 14px; border-radius: 50%; background: #8a86b8; }
   </style>
   <b style="text-align:center">Room Setting</b>
   <img id="s_img" alt="Room photo बदलें"><input id="s_file" type="file" accept="image/*" hidden>
@@ -46,8 +51,7 @@ function openPanel(sock, s) {
   <label>Room password<input id="s_pass" type="password" maxlength="20"></label>
   <label><input id="s_unlock" type="checkbox" style="width:auto"> Lock हटाएँ</label>
   <span>Seat mode</span>
-  <button data-m="9">9 लोग</button><button data-m="13">13 लोग</button>
-  <button disabled>16 और 21 लोग (जल्द)</button>
+  ${[9, 13, 16, 21].map(m => `<button data-m="${m}"><b>${m} लोग</b><br>👑<span class="dots" style="grid-template-columns:repeat(${m > 13 ? 5 : 4},14px)">${'<i></i>'.repeat(m - 1)}</span></button>`).join('')}
   <button id="s_save">Save</button><button id="s_close">बंद करें</button>`;
   document.body.append(box);
   const q = id => box.querySelector('#s_' + id);
