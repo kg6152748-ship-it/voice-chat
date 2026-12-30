@@ -61,6 +61,7 @@ footer { display: flex; gap: 6px; padding: 10px; }
 
 <header>
   <div>🏠 <b>Dosti Room</b><small id="status">Join करें</small></div>
+  <button id="gear" hidden>⚙️</button>
   <button id="leave">✖</button>
 </header>
 <div id="seats"></div>
@@ -122,6 +123,7 @@ footer { display: flex; gap: 6px; padding: 10px; }
 </div>
 
 <script src="/socket.io/socket.io.js"></script>
+<script src="/setting.js"></script>
 <script src="https://accounts.google.com/gsi/client" async onload="startGoogle()"></script>
 <script>
 const $ = id => document.getElementById(id);
@@ -196,7 +198,7 @@ function updateMic() {
 }
 
 function drawSeats() {
-  $('seats').replaceChildren(...Array.from({ length: 9 }, (_, n) => {
+  $('seats').replaceChildren(...Array.from({ length: seatMode }, (_, n) => {
     const s = seats[n];
     const d = document.createElement('div');
     d.className = 'seat' + (s ? ' busy' : '');
@@ -400,6 +402,7 @@ async function enterRoom(id) {
 
 function connect() {
   socket = io();
+  wireSettings(socket);
   socket.on('connect', () => socket.emit('join', { session, room: roomId }));
   socket.on('react', showReaction);
   socket.on('noroom', () => leaveRoom('यह Room ID नहीं मिली'));
