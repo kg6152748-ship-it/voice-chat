@@ -148,7 +148,9 @@ const allSeats = {}; // हर room की अपनी seats
 const rockets = {};
 const GIFTS = [10000, 50000, 100000, 1000000];
 const rocketState = id => {
-  const r = (rockets[id] ||= { level: 0, round: 1, n: 0, pts: new Map() });
+  const day = new Date(Date.now() + 19800000).toISOString().slice(0, 10); // रात 12 बजे (भारत) reset
+  if (rockets[id]?.day !== day) rockets[id] = { day, level: 0, round: 1, n: 0, pts: new Map() };
+  const r = rockets[id];
   const goal = [400000, 600000, 3000000, 8000000, 12000000][r.level] +
     [200000, 200000, 300000, 400000, 1000000][r.level] * (r.round - 1);
   const top = [...r.pts.values()].sort((a, b) => b.coins - a.coins).slice(0, 3);
