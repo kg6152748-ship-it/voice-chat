@@ -65,7 +65,7 @@ app.post('/rooms', async (req, res) => {
     all.sort((a, b) => online(b.id) - online(a.id) || (b.created || 0) - (a.created || 0));
     const rooms = await Promise.all(all.slice(0, 40).map(async r => {
       const p = await getProfile(r.owner); // card पर मालिक का नाम और photo
-      return { ...publicRoom(r), created: r.created || 0, owner: p?.name || 'Guest', photo: p?.photo || '' };
+      return { ...publicRoom(r), created: r.created || 0, owner: p?.name || 'Guest', photo: r.photo || p?.photo || '' };
     }));
     res.json({ mine: mine && publicRoom(mine), rooms });
   } catch (e) {
@@ -143,6 +143,11 @@ app.post('/profile', async (req, res) => {
 });
 
 const allSeats = {}; // हर room की अपनी seats
+const cfg = {}; // हर room की settings
+const tries = {}; // गलत password की गिनती
+const hash = s => crypto.createHash('sha256').update(String(s)).digest('hex');
+const view = (r, host) => ({ host, name: r.name, photo: r.photo || '', notice: r.notice || '', welcome: r.welcome || '',
+  banned: host ? r.banned || '' : '', mode: r.mode || 9, locked: Boolean(r.pass) });
 
 // 🚀 रॉकेट (practice coins, सिर्फ़ memory में)
 const rockets = {};
@@ -184,10 +189,22 @@ io.on('connection', socket => {
     if (!target) return socket.emit('noroom');
     if (!socket.connected) return;
     const peers = [...(io.sockets.adapter.rooms.get(channel(target.id)) || [])];
-    if (peers.length >= 9) return socket.emit('full');
+    if (peers.length >= (target.mode || 9)) return socket.emit('full');
+    if (target.pass && target.owner !== user) {
+      const t = tries[user + target.id] ||= { n: 0, at: Date.now() };
+      if (Date.now() - t.at > 600000) Object.assign(t, { n: 0, at: Date.now() });
+      if (t.n >= 5) return socket.emit('noroom');
+      if (!data.pass || hash(data.pass) !== target.pass) {
+        if (data.pass) t.n++;
+        return socket.emit('needpass');
+      }
+    }
+    cfg[target.id] = target;
     socket.data = { user, name: profile.name, photo: profile.photo, room: target.id, host: target.owner === user };
     socket.join(channel(target.id));
     socket.emit('welcome', peers);
+    socket.emit('settings', view(target, socket.data.host));
+    if (target.welcome) socket.emit('chat', { text: target.welcome });
     sendSeats();
     socket.emit('rocket', rocketState(target.id).view);
     toRoom().emit('count', peers.length + 1);
@@ -195,7 +212,7 @@ io.on('connection', socket => {
   });
 
   socket.on('seat', n => {
-    if (!inRoom() || !Number.isInteger(n) || n < 0 || n > 8 || seats()[n]) return;
+    if (!inRoom() || !Number.isInteger(n) || n < 0 || n >= (cfg[room()]?.mode || 9) || seats()[n]) return;
     if (n === 0 && !socket.data.host) return; // Host seat सिर्फ़ room के मालिक की
     freeSeat();
     seats()[n] = { id: socket.id, name: socket.data.name, photo: socket.data.photo };
@@ -208,7 +225,40 @@ io.on('connection', socket => {
   });
 
   socket.on('chat', text => {
-    if (inRoom()) toRoom().emit('chat', { name: socket.data.name, text: String(text).slice(0, 300) });
+    if (!inRoom()) return;
+    let clean = String(text).slice(0, 300);
+    for (const w of (cfg[room()]?.banned || '').split(',').map(x => x.trim()).filter(Boolean))
+      clean = clean.replace(new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), '***');
+    toRoom().emit('chat', { name: socket.data.name, text: clean });
+  });
+
+  socket.on('settings', async d => {
+    if (!inRoom() || !socket.data.host || !d) return;
+    try {
+      const id = room();
+      const r = await getRoom(id);
+      const cut = (v, n) => String(v || '').trim().slice(0, n);
+      r.name = cut(d.name, 30) || r.name;
+      r.notice = cut(d.notice, 100);
+      r.welcome = cut(d.welcome, 100);
+      r.banned = cut(d.banned, 200);
+      r.mode = d.mode === 13 ? 13 : 9;
+      if (typeof d.photo === 'string' && d.photo.length < 30000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d.photo)) r.photo = d.photo;
+      if (d.unlock) delete r.pass;
+      else if (d.pass) r.pass = hash(cut(d.pass, 20));
+      await db('HSET', 'rooms', id, JSON.stringify(r));
+      cfg[id] = r;
+      for (const n in seats()) if (n >= r.mode) delete seats()[n];
+      sendSeats();
+      for (const sid of io.sockets.adapter.rooms.get(channel(id)) || []) {
+        const s = io.sockets.sockets.get(sid);
+        s.emit('settings', view(r, s.data.host));
+      }
+      socket.emit('chat', { text: 'Settings save हो गईं' });
+    } catch (e) {
+      console.error(e);
+      socket.emit('chat', { text: 'Settings save नहीं हुईं' });
+    }
   });
 
   socket.on('react', i => {
