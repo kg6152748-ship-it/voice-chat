@@ -53,7 +53,17 @@ item('🎁', 'दोस्तों को बुलाएँ', async () => {
     else { await navigator.clipboard.writeText(location.origin); alert('Link copy हो गया'); }
   } catch (e) {}
 });
-for (const [icon, name] of [['👛', 'Wallet'], ['🛍️', 'Store'], ['🏅', 'Medal'], ['🛡️', 'Level'], ['👑', 'VIP'], ['⚙️', 'Settings']]) item(icon, name);
+const wallet = item('👛', 'Wallet', () => loadCoins());
+async function loadCoins() {
+  try {
+    const { coins } = await post('/wallet', { session });
+    wallet.querySelector('em').textContent = '🪙 ' + coins.toLocaleString('en-IN');
+  } catch (e) {
+    wallet.querySelector('em').textContent = 'नहीं खुला, फिर दबाएँ';
+  }
+}
+new MutationObserver(() => { if (!box.hidden) loadCoins(); }).observe(box, { attributes: true, attributeFilter: ['hidden'] });
+for (const [icon, name] of [['🛍️', 'Store'], ['🏅', 'Medal'], ['🛡️', 'Level'], ['👑', 'VIP'], ['⚙️', 'Settings']]) item(icon, name);
 
 const paint = () => {
   title.textContent = $('name').value || 'Guest';
