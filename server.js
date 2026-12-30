@@ -219,6 +219,12 @@ io.on('connection', socket => {
     sendSeats();
   });
 
+  socket.on('unseat', () => {
+    if (!inRoom()) return;
+    freeSeat();
+    sendSeats();
+  });
+
   socket.on('signal', msg => {
     if (!inRoom() || !msg || !io.sockets.adapter.rooms.get(channel(room())).has(msg.to)) return;
     io.to(msg.to).emit('signal', { from: socket.id, sdp: msg.sdp, candidate: msg.candidate });
@@ -242,7 +248,7 @@ io.on('connection', socket => {
       r.notice = cut(d.notice, 100);
       r.welcome = cut(d.welcome, 100);
       r.banned = cut(d.banned, 200);
-      r.mode = d.mode === 13 ? 13 : 9;
+      r.mode = [9, 13, 16, 21].includes(d.mode) ? d.mode : 9;
       if (typeof d.photo === 'string' && d.photo.length < 30000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d.photo)) r.photo = d.photo;
       if (d.unlock) delete r.pass;
       else if (d.pass) r.pass = hash(cut(d.pass, 20));
