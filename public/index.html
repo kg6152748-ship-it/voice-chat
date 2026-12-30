@@ -122,6 +122,15 @@ footer { display: flex; gap: 6px; padding: 10px; }
   </div>
 </div>
 
+<style>
+#seats .circle { box-sizing: border-box; overflow: hidden; }
+#seats .circle img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block; }
+#seats[data-m="13"] .seat:not(:first-child) .circle { width: 56px; height: 56px; }
+#seats[data-m="16"], #seats[data-m="21"] { grid-template-columns: repeat(5, 1fr); gap: 6px; }
+#seats[data-m="16"] .seat:not(:first-child) .circle { width: 50px; height: 50px; }
+#seats[data-m="21"] .seat:not(:first-child) .circle { width: 44px; height: 44px; font-size: 18px; }
+#seats[data-m="21"] .seat:first-child .circle { width: 58px; height: 58px; }
+</style>
 <script src="/socket.io/socket.io.js"></script>
 <script src="/setting.js"></script>
 <script src="https://accounts.google.com/gsi/client" async onload="startGoogle()"></script>
@@ -198,6 +207,7 @@ function updateMic() {
 }
 
 function drawSeats() {
+  $('seats').dataset.m = seatMode;
   $('seats').replaceChildren(...Array.from({ length: seatMode }, (_, n) => {
     const s = seats[n];
     const d = document.createElement('div');
@@ -215,7 +225,11 @@ function drawSeats() {
     const label = document.createElement('span');
     label.textContent = s ? s.name : (n || 'Host');
     d.append(c, label);
-    d.onclick = () => { if (!s && socket) { micOn = true; socket.emit('seat', n); } };
+    d.onclick = () => {
+      if (!socket) return;
+      if (!s) { micOn = true; socket.emit('seat', n); }
+      else if (s.id === socket.id && confirm('Seat छोड़नी है?')) { micOn = false; socket.emit('unseat'); }
+    };
     return d;
   }));
 }
