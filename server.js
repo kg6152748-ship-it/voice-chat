@@ -148,7 +148,13 @@ app.post('/wallet', async (req, res) => {
   try {
     const user = await sessionUser(req.body?.session);
     if (!user) return res.status(401).json({ error: 'login' });
-    res.json({ coins: await balance(user) });
+    let coins = await balance(user);
+    const delta = req.body.delta;
+    if (Number.isSafeInteger(delta) && delta) {
+      coins = Math.max(0, coins + delta); // game की जीत-हार
+      await db('SET', 'coins:' + user, coins);
+    }
+    res.json({ coins });
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: 'db' });
