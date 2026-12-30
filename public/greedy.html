@@ -208,7 +208,19 @@ body{background:radial-gradient(90% 40% at 50% 100%,#7a220f66 0%,transparent 70%
   var fmt=function(n){return n.toLocaleString('en-IN')};
   var st={bal:START,win:0,round:1,key:0,bets:[0,0,0,0,0,0,0,0],last:null,phase:'pick',left:PICK,hist:[],at:0,jp:JP_START,paid:false,log:[]};
   try{var s=JSON.parse(localStorage.getItem('animalGreedyNew')||'null');if(s&&typeof s.bal==='number'){st.bal=s.bal;st.day=new Date().toDateString();st.win=s.day===st.day?s.win||0:0;st.pend=s.pend;st.round=s.round||1;st.hist=s.hist||[];st.jp=s.jp||JP_START;if(s.day===st.day)st.log=s.log||[]}}catch(e){}
-  function save(){try{localStorage.setItem('animalGreedyNew',JSON.stringify({bal:st.bal,win:st.win,round:st.round,hist:st.hist,jp:st.jp,log:st.log,day:st.day,pend:st.pend}))}catch(e){}}
+  var base=st.bal,synced=null,busy=false;
+  function wallet(delta){
+    return fetch('/wallet',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session:parent.getSession(),delta:delta})})
+      .then(function(r){if(!r.ok)throw 0;return r.json()});
+  }
+  function sync(){
+    var d=st.bal-synced;if(synced===null||busy||!d)return;busy=true;
+    wallet(d).then(function(r){synced+=d;st.bal+=r.coins-synced;synced=r.coins;busy=false;paint();save()})
+      .catch(function(){busy=false});
+  }
+  wallet(0).then(function(r){st.bal=r.coins+(st.bal-base);synced=r.coins;paint();save()})
+    .catch(function(){$('msg').textContent='Wallet नहीं जुड़ा, game दोबारा खोलें'});
+  function save(){sync();try{localStorage.setItem('animalGreedyNew',JSON.stringify({bal:st.bal,win:st.win,round:st.round,hist:st.hist,jp:st.jp,log:st.log,day:st.day,pend:st.pend}))}catch(e){}}
   var cells=[],mid;
 
   function build(){
@@ -521,7 +533,7 @@ body{background:radial-gradient(90% 40% at 50% 100%,#7a220f66 0%,transparent 70%
   },1000);
   $('reset').addEventListener('click',function(){
     if(st.phase!=='pick')return;
-    st.bal=START;st.win=0;$('msg').textContent='Points reset.';paint();save();
+    $('msg').textContent='Coins अब Wallet से आते हैं।';paint();save();
   });
   // refresh during the spin: settle that round
   if(st.pend){

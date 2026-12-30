@@ -21,6 +21,7 @@ btn.onclick = () => {
   document.body.append(box);
 };
 document.body.append(btn);
+window.getSession = () => session;
 const oldConnect = connect, oldLeave = leaveRoom;
 connect = () => { oldConnect(); socket.on('rocket', () => { btn.hidden = false; }); };
 leaveRoom = m => { btn.hidden = true; close(); oldLeave(m); };
