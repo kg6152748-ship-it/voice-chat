@@ -1,7 +1,7 @@
 <!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dosti Room</title>
+<title>Yaro Pro</title>
 <style>
 * { box-sizing: border-box; margin: 0; font-family: sans-serif; }
 body { height: 100dvh; display: flex; flex-direction: column; color: #fff;
@@ -60,7 +60,7 @@ footer { display: flex; gap: 6px; padding: 10px; }
 </style>
 
 <header>
-  <div>🏠 <b>Dosti Room</b><small id="status">Join करें</small></div>
+  <div>🏠 <b>Yaro Pro</b><small id="status">Join करें</small></div>
   <button id="gear" hidden>⚙️</button>
   <button id="leave">✖</button>
 </header>
@@ -81,13 +81,14 @@ footer { display: flex; gap: 6px; padding: 10px; }
     <button id="plus">＋</button>
   </div>
   <div id="login">
-    <h2>🎙️ Dosti Room</h2>
+    <div id="logo">🎙️</div>
+    <h2>✦ Yaro Pro ✦</h2>
     <div id="gbtn"></div>
   </div>
   <small id="who">पहले Google से login करें</small>
   <div id="pages" hidden>
     <div id="joinbox" hidden>
-      <div id="banner"><b>🎙️ Dosti Room</b>अपना room बनाओ, दोस्तों को बुलाओ</div>
+      <div id="banner"><b>🎙️ Yaro Pro</b>अपना room बनाओ, दोस्तों को बुलाओ</div>
       <div id="cats">
         <button data-f="live">🔥 Live</button>
         <button data-f="all" class="on">🏠 सभी</button>
@@ -130,6 +131,12 @@ footer { display: flex; gap: 6px; padding: 10px; }
 #seats[data-m="16"] .seat:not(:first-child) .circle { width: 50px; height: 50px; }
 #seats[data-m="21"] .seat:not(:first-child) .circle { width: 44px; height: 44px; font-size: 18px; }
 #seats[data-m="21"] .seat:first-child .circle { width: 58px; height: 58px; }
+</style>
+<style>
+#login { background: linear-gradient(160deg, #1d1650, #6a4cff 60%, #19c6d1); color: #fff; }
+#logo { width: 120px; height: 120px; margin: 0 auto; border-radius: 32px; font-size: 60px; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #19d3f0, #a56bff); box-shadow: 0 10px 30px #0006; }
+#gbtn { display: flex; justify-content: center; transform: scale(1.15); margin-top: 24px; }
+#gbtn[hidden] { display: none; }
 </style>
 <script src="/socket.io/socket.io.js"></script>
 <script src="/setting.js"></script>
@@ -181,7 +188,7 @@ function startGoogle() {
       }
     }
   });
-  google.accounts.id.renderButton($('gbtn'), { theme: 'filled_blue', size: 'large', shape: 'pill' });
+  google.accounts.id.renderButton($('gbtn'), { theme: 'outline', size: 'medium', shape: 'pill', text: 'signin_with', width: 280 });
 }
 
 function addMessage({ name, text }) {

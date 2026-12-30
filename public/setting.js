@@ -22,7 +22,7 @@ function wireSettings(sock) {
   });
   sock.on('disconnect', () => {
     seatMode = 9;
-    document.querySelector('header b').textContent = 'Dosti Room';
+    document.querySelector('header b').textContent = 'Yaro Pro';
     q('gear').hidden = true;
     q('setbox')?.remove();
   });
