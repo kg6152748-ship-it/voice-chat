@@ -144,6 +144,17 @@ app.post('/profile', async (req, res) => {
 
 const allSeats = {}; // हर room की अपनी seats
 
+// 🚀 रॉकेट (practice coins, सिर्फ़ memory में)
+const rockets = {};
+const GIFTS = [10000, 50000, 100000, 1000000];
+const rocketState = id => {
+  const r = (rockets[id] ||= { level: 0, round: 1, n: 0, pts: new Map() });
+  const goal = [400000, 600000, 3000000, 8000000, 12000000][r.level] +
+    [200000, 200000, 300000, 400000, 1000000][r.level] * (r.round - 1);
+  const top = [...r.pts.values()].sort((a, b) => b.coins - a.coins).slice(0, 3);
+  return { r, view: { level: r.level, round: r.round, n: r.n, goal, top } };
+};
+
 io.on('connection', socket => {
   const room = () => socket.data.room;
   const inRoom = () => Boolean(room()) && socket.rooms.has(channel(room()));
@@ -172,10 +183,11 @@ io.on('connection', socket => {
     if (!socket.connected) return;
     const peers = [...(io.sockets.adapter.rooms.get(channel(target.id)) || [])];
     if (peers.length >= 9) return socket.emit('full');
-    socket.data = { name: profile.name, photo: profile.photo, room: target.id, host: target.owner === user };
+    socket.data = { user, name: profile.name, photo: profile.photo, room: target.id, host: target.owner === user };
     socket.join(channel(target.id));
     socket.emit('welcome', peers);
     sendSeats();
+    socket.emit('rocket', rocketState(target.id).view);
     toRoom().emit('count', peers.length + 1);
     toRoom().emit('chat', { text: profile.name + ' room में आए' });
   });
@@ -200,6 +212,25 @@ io.on('connection', socket => {
   socket.on('react', i => {
     if (!inRoom() || !Number.isInteger(i) || i < 0 || i > 9) return;
     toRoom().emit('react', { id: socket.id, i, dice: 1 + Math.floor(Math.random() * 6) });
+  });
+
+  let lastGift = 0;
+  socket.on('gift', i => {
+    if (!inRoom() || !GIFTS[i] || Date.now() - lastGift < 500) return;
+    lastGift = Date.now();
+    const { r, view } = rocketState(room());
+    const me = r.pts.get(socket.data.user) || { name: socket.data.name, coins: 0 };
+    me.coins += GIFTS[i];
+    r.pts.set(socket.data.user, me);
+    r.n += GIFTS[i];
+    toRoom().emit('chat', { text: socket.data.name + ' ने ' + GIFTS[i].toLocaleString('en-IN') + ' coins भेजे' });
+    if (r.n >= view.goal) {
+      toRoom().emit('launch', { level: r.level, top: rocketState(room()).view.top });
+      r.n = 0;
+      r.pts.clear();
+      if (++r.level > 4) { r.level = 0; r.round = (r.round % 12) + 1; }
+    }
+    toRoom().emit('rocket', rocketState(room()).view);
   });
 
   socket.on('disconnect', () => {
