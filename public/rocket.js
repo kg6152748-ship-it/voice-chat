@@ -26,12 +26,6 @@ float.setAttribute('aria-label', 'रॉकेट खोलें');
 float.innerHTML = '<img alt=""><span id="rmini"><i></i></span>';
 float.onclick = () => { box.hidden = false; };
 document.body.append(float);
-['🌹 10k', '💎 50k', '👑 1 लाख', '🏰 10 लाख'].forEach((label, i) => {
-  const b = document.createElement('button');
-  b.textContent = label;
-  b.onclick = () => socket?.emit('gift', i);
-  $('rgifts').append(b);
-});
 const names = top => top.map((t, i) => 'Top ' + (i + 1) + ': ' + t.name + ' (' + t.coins.toLocaleString('en-IN') + ')').join(' · ');
 function draw(v) {
   $('rtitle').textContent = 'राउंड ' + v.round + '/12 · Lv.' + (v.level + 1);
