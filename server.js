@@ -101,6 +101,30 @@ app.post('/room', async (req, res) => {
   }
 });
 
+// पहले से login है? (refresh या app दोबारा खोलने पर)
+app.post('/me', async (req, res) => {
+  try {
+    const session = req.body?.session;
+    const user = await sessionUser(session);
+    if (!user) return res.status(401).json({ error: 'login' });
+    await db('SET', 'session:' + session, user, 'EX', 2592000); // 30 दिन फिर से
+    res.json({ session, ...await getProfile(user), saved: DB_ON });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: 'db' });
+  }
+});
+
+app.post('/logout', async (req, res) => {
+  try {
+    if (await sessionUser(req.body?.session)) await db('SET', 'session:' + req.body.session, '', 'EX', 60);
+    res.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: 'db' });
+  }
+});
+
 // Google login: हर Google account की अपनी profile
 app.post('/login', async (req, res) => {
   let user;
