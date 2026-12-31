@@ -171,6 +171,12 @@ const view = (r, host) => ({ host, name: r.name, photo: r.photo || '', notice: r
 // 🚀 रॉकेट (practice coins, सिर्फ़ memory में)
 const rockets = {};
 const GIFTS = [10000, 50000, 100000, 1000000];
+const TABS = {
+  Gift: [['🌹', 'Rose', 1000], ['🍓', 'Strawberry', 5000], ['🥭', 'Mango', 50000], ['👑', 'Crown', 100000], ['🦁', 'Lion', 500000], ['🏰', 'Throne', 1000000]],
+  Special: [['❄️', 'Snowball', 500000], ['🚀', 'Spacewalk', 899999], ['🐉', 'Dragon', 2000000], ['🧙', 'Mystic Mage', 5000000]],
+  Prank: [['🥚', 'Egg', 5000], ['🫏', 'Donkey', 5000], ['🍳', 'Pan', 5000], ['🌵', 'Cactus', 5000], ['☕', 'Coffee', 5000], ['😠', 'Angry', 5000]],
+  Country: [['🇮🇳', 'India', 200000]]
+};
 const rocketState = id => {
   const day = new Date(Date.now() + 19800000).toISOString().slice(0, 10); // रात 12 बजे (भारत) reset
   if (rockets[id]?.day !== day) rockets[id] = { day, level: 0, round: 1, n: 0, pts: new Map() };
@@ -292,6 +298,28 @@ io.on('connection', socket => {
   });
 
   let lastGift = 0;
+  // 🎁 gift box
+  socket.on('gifts', done => typeof done === 'function' && done(TABS));
+  let lastBox = 0;
+  socket.on('sendgift', async d => {
+    const g = TABS[d?.tab]?.[d.i];
+    if (!inRoom() || !g || ![1, 10, 99].includes(d.qty) || Date.now() - lastBox < 500) return;
+    lastBox = Date.now();
+    const to = d.to === 'all' ? null : seats()[d.to];
+    if (d.to !== 'all' && !to) return socket.emit('chat', { text: 'वह seat खाली है' });
+    try {
+      const have = await balance(socket.data.user);
+      const cost = g[2] * d.qty;
+      if (have < cost) return socket.emit('chat', { text: 'Wallet में coins कम हैं' });
+      await db('SET', 'coins:' + socket.data.user, have - cost);
+      socket.emit('wallet', have - cost);
+      toRoom().emit('gifted', { icon: g[0], to: to ? d.to : 'all' });
+      toRoom().emit('chat', { text: `${socket.data.name} ने ${to ? to.name : 'सबको'} ${g[0]} ${g[1]} ×${d.qty} भेजा` });
+    } catch (e) {
+      console.error(e);
+    }
+  });
+
   socket.on('gift', async i => {
     if (!inRoom() || !GIFTS[i] || Date.now() - lastGift < 500) return;
     lastGift = Date.now();
