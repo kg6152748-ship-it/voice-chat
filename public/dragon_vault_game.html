@@ -1,0 +1,600 @@
+<!DOCTYPE html><html lang="hi" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dragon Vault — खजाना खेल</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'gold-glow': '#FFD369',
+        'crimson-accent': '#D94E41',
+        'emerald-accent': '#39B57A',
+        'light-primary': '#7C5800',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#D4A037',
+        'light-on-primary-container': '#523900',
+        'light-secondary': '#725B32',
+        'light-on-secondary': '#FFFFFF',
+        'light-surface': '#FFF8F3',
+        'light-surface-container': '#F7ECE0',
+        'light-surface-container-high': '#F1E7DA',
+        'light-on-surface': '#201B14',
+        'light-on-surface-variant': '#4F4536',
+        'light-outline': '#817564',
+        'light-outline-variant': '#D3C4B0',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'dark-primary': '#F5BE52',
+        'dark-on-primary': '#412D00',
+        'dark-primary-container': '#D4A037',
+        'dark-on-primary-container': '#271900',
+        'dark-secondary': '#E1C290',
+        'dark-on-secondary': '#402D08',
+        'dark-tertiary': '#A4C9FF',
+        'dark-on-tertiary': '#00315D',
+        'dark-surface': '#121622',
+        'dark-surface-container-low': '#181C2A',
+        'dark-surface-container': '#1E2436',
+        'dark-surface-container-high': '#272F45',
+        'dark-on-surface': '#F2EDE4',
+        'dark-on-surface-variant': '#C9BEA9',
+        'dark-outline': '#8B7D65',
+        'dark-outline-variant': '#3B4259',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"DM Serif Text"', 'sans-serif'],
+        'headline': ['"DM Serif Text"', 'sans-serif'],
+        'title': ['"Commissioner"', 'sans-serif'],
+        'body': ['"Commissioner"', 'sans-serif'],
+        'label': ['"Commissioner"', 'sans-serif'],
+        'mono': ['"DM Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0.25px', fontWeight: '700' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'mono-stat': ['18px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '700' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '280ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.22, 1, 0.36, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Text:wght@700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+
+    .vault-cell {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+                  border-color 0.2s ease,
+                  box-shadow 0.2s ease,
+                  opacity 0.2s ease;
+    }
+
+    .vault-cell:hover:not(.opened):not(.locked) {
+      transform: translateY(-2px) scale(1.03);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55), 0 0 14px rgba(245, 190, 82, 0.35);
+      z-index: 2;
+    }
+
+    .vault-cell:active:not(.opened):not(.locked) {
+      transform: scale(0.95);
+    }
+
+    .vault-art {
+      position: absolute;
+      inset: -2px;
+      background-image: url('https://lh3.googleusercontent.com/aida/ALJJyrAavr4RwpLs5zH-zlRRBhEb2qIDVttaAEIthPoRKDi1Teue3oOjJesXcuLWrBdwxOlwT1LVC2XZRDFi8DPg05rEUj5ikwr0jhQ-evyZjromN8Eiy6tVph2rRa3gVaTCW1GOc8IrYwjhF_dH-N_pwTS0lpZ4T8EljcatxiiABy_4VbinKjEyjGgWBYQEgpsr_Ort5uOukDXWnqDbmDpzr2RV6LzcdFw8tDyCNfv_9DVG7VFlCSAyooNk54NqUjY');
+      background-size: 304% 304%;
+      background-repeat: no-repeat;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), filter 0.28s ease;
+    }
+
+    .vault-cell.chest:not(.opened):not(.locked) .vault-art {
+      animation: idleFloat 3.2s ease-in-out infinite;
+      animation-delay: calc(var(--idx) * 0.25s);
+    }
+
+    .vault-cell.chest:not(.opened):not(.locked):hover .vault-art {
+      animation: chestWiggle 0.5s ease-in-out infinite alternate;
+      filter: brightness(1.1);
+    }
+
+    .vault-cell.hero-active {
+      box-shadow: 0 0 18px rgba(245, 190, 82, 0.65);
+    }
+
+    .vault-cell.opened .vault-art {
+      filter: brightness(0.45) saturate(0.6);
+    }
+
+    .vault-cell.popping .vault-art {
+      animation: chestPop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards !important;
+    }
+
+    .burst-ring {
+      position: absolute;
+      inset: 50%;
+      width: 14px;
+      height: 14px;
+      margin: -7px 0 0 -7px;
+      border-radius: 9999px;
+      border: 3px solid #F5BE52;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .vault-cell.popping .burst-ring {
+      animation: ringExpand 0.55s ease-out forwards;
+    }
+
+    .float-reward {
+      position: absolute;
+      left: 50%;
+      top: 48%;
+      transform: translate(-50%, -50%) scale(0.6);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 5;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95);
+    }
+
+    .vault-cell.popping .float-reward {
+      animation: rewardFloat 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes idleFloat {
+      0%, 100% { transform: translateY(0px) scale(1); }
+      50% { transform: translateY(-2px) scale(1.015); }
+    }
+
+    @keyframes chestWiggle {
+      0% { transform: rotate(-1.5deg) scale(1.04); }
+      100% { transform: rotate(1.5deg) scale(1.06); }
+    }
+
+    @keyframes chestPop {
+      0% { transform: scale(1); filter: brightness(1); }
+      35% { transform: scale(0.9) rotate(-3deg); filter: brightness(1.3); }
+      70% { transform: scale(1.08) rotate(2deg); filter: brightness(1.2); }
+      100% { transform: scale(1) rotate(0deg); filter: brightness(0.5); }
+    }
+
+    @keyframes ringExpand {
+      0% { transform: scale(1); opacity: 0.95; }
+      100% { transform: scale(9); opacity: 0; }
+    }
+
+    .vault-cell.chest-open .vault-art {
+      background-image: url('https://lh3.googleusercontent.com/aida/ALJJyrDUc2I9vncCQle_8S_pGY2WKAk_L0TOTb7oHL-2rChptiHiFE6kjWo0ooj5OcsplMwmr_Im5g1n1RzTA8VpCCPk9imxw9Tia3YHvUGu831WwVyi8djylzBQ3KLO_HkoKAh2LmecQ0WZxqmLkDzoIv54HWcuLeb5tX_7xTc7_oqJlrd48fYR-MmzDE2mVvo0gr9yBH1SWxv67WW22RNp1-11yMR1veO75CJxmw3jWWTQ8Cbrj-rzi0q-vnM') !important;
+      background-size: cover !important;
+      background-position: center !important;
+      animation: chestOpenPop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) forwards !important;
+    }
+
+    @keyframes chestOpenPop {
+      0% { transform: scale(0.82); filter: brightness(1.6); }
+      55% { transform: scale(1.12); filter: brightness(1.25); }
+      100% { transform: scale(1.02); filter: brightness(1.05); }
+    }
+
+    @keyframes rewardFloat {
+      0% { opacity: 0; transform: translate(-50%, -20%) scale(0.6); }
+      25% { opacity: 1; transform: translate(-50%, -65%) scale(1.15); }
+      100% { opacity: 0; transform: translate(-50%, -145%) scale(1); }
+    }
+  </style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body">
+  <div class="min-h-[1024px] w-full max-w-md mx-auto px-page-margin py-gutter-md flex flex-col justify-between gap-gutter-sm" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Top Player & Utility Bar -->
+    <header class="flex items-center justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+        <span class="material-symbols-outlined text-light-primary dark:text-dark-primary" aria-hidden="true">account_circle</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">खिलाड़ी</span>
+        <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high">
+          <span class="material-symbols-outlined text-light-primary dark:text-dark-primary text-label-sm" aria-hidden="true">paid</span>
+          <span id="header-balance" data-design-text-token="label-sm" class="font-mono text-label-sm text-light-primary dark:text-dark-primary tabular-nums">1,00,000</span>
+        </span>
+      </div>
+
+      <div class="flex items-center gap-gutter-xs">
+        <!-- COMPONENT: badge-numeric -->
+        <span id="round-badge" data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant text-light-primary dark:text-dark-primary">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm tabular-nums">राउंड <span id="round-num">247</span></span>
+        </span>
+
+        <!-- COMPONENT: button-icon -->
+        <button id="rules-btn" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="खेल के नियम" class="inline-flex items-center justify-center w-9 h-9 rounded-DEFAULT bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant transition-colors duration-state-change ease-state-change hover:border-light-primary dark:hover:border-dark-primary active:scale-95">
+          <span class="material-symbols-outlined">help</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- JACKPOT & Select Time Banner -->
+    <section aria-label="जैकपॉट और टाइमर" class="p-gutter-md rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-primary dark:border-dark-primary flex flex-col items-center gap-gutter-xs">
+      <div class="flex items-center gap-gutter-sm">
+        <span class="material-symbols-outlined text-light-primary dark:text-dark-primary" aria-hidden="true">emoji_events</span>
+        <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-primary dark:text-dark-primary tracking-wider">JACKPOT</span>
+      </div>
+      <div id="jackpot-amount" data-design-text-token="display-lg-mobile" class="font-mono text-display-lg-mobile text-light-on-surface dark:text-dark-on-surface tabular-nums">
+        24,934,985
+      </div>
+      <div class="w-full flex items-center justify-between pt-gutter-xs border-t border-light-outline-variant dark:border-dark-outline-variant">
+        <span id="phase-label" data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          चुनने का समय: <strong id="timer-display" class="font-mono text-light-primary dark:text-dark-primary tabular-nums">20s</strong>
+        </span>
+        <button id="spin-now-btn" type="button" class="px-gutter-sm py-gutter-xs rounded-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm transition-transform duration-state-change ease-state-change active:scale-95">
+          <span data-design-text-token="label-sm">अभी खोलें</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 3x3 Interactive Chest Betting Arena -->
+    <main class="w-full">
+      <div id="arena-grid" class="grid grid-cols-3 gap-gutter-sm p-gutter-sm rounded-lg bg-light-surface-container dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant">
+        <!-- Rendered by script -->
+      </div>
+    </main>
+
+    <!-- Bet Key Denomination Selector -->
+    <section aria-label="चाबी बेट चुनें" class="p-gutter-sm rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+      <div id="key-selector" class="grid grid-cols-4 gap-gutter-xs">
+        <!-- Rendered by script -->
+      </div>
+    </section>
+
+    <!-- Bottom Win & Recent Results Bar -->
+    <footer class="flex flex-col gap-gutter-xs p-gutter-sm rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+      <div class="flex items-center justify-between gap-gutter-sm">
+        <div class="flex items-center gap-gutter-xs">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">आज की जीत:</span>
+          <span id="today-win" data-design-text-token="mono-stat" class="font-mono text-mono-stat text-light-primary dark:text-dark-primary tabular-nums">0</span>
+        </div>
+        <span id="status-text" data-design-text-token="label-sm" class="font-label text-label-sm text-light-secondary dark:text-dark-secondary">
+          बेट लगाने के लिए चेस्ट पर टैप करें
+        </span>
+      </div>
+
+      <div class="flex items-center gap-gutter-xs pt-gutter-xs border-t border-light-outline-variant dark:border-dark-outline-variant overflow-hidden">
+        <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">Results:</span>
+        <div id="results-strip" class="flex items-center gap-gutter-xs overflow-hidden">
+          <!-- Rendered by script -->
+        </div>
+      </div>
+    </footer>
+
+    <!-- Rules Modal -->
+    <div id="rules-modal" hidden class="fixed inset-0 z-20 flex items-center justify-center p-page-margin bg-dark-surface/80">
+      <article class="w-full max-w-sm p-gutter-lg rounded-lg bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-primary dark:border-dark-primary">
+        <header class="flex items-center justify-between mb-gutter-md">
+          <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-primary dark:text-dark-primary">कैसे खेलें</h2>
+          <button id="close-rules-btn" type="button" aria-label="बंद करें" class="inline-flex items-center justify-center w-9 h-9 rounded-DEFAULT bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </header>
+        <ul class="flex flex-col gap-gutter-sm text-body-md text-light-on-surface dark:text-dark-on-surface mb-gutter-lg">
+          <li>1. नीचे से अपनी चाबी (100 से 1M तक) चुनें।</li>
+          <li>2. टाइमर खत्म होने से पहले किसी भी चेस्ट (×5 से ×45) पर टैप करके बेट लगाएं।</li>
+          <li>3. समय 0s होने पर स्पिन एक विजेता चेस्ट चुनेगा—सही चेस्ट पर ×गुणक के हिसाब से जीत मिलेगी!</li>
+        </ul>
+        <button id="got-it-btn" type="button" class="w-full py-gutter-md rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg">
+          <span data-design-text-token="label-lg">समझ गया</span>
+        </button>
+      </article>
+    </div>
+
+  </div>
+
+  <script data-stitch-original-script="c77e3d719b77b967===../../images/chest_grid_bg_fixed.jpg|||3b7b48c778e737f3===../../images/chest_open_glow.jpg">
+    const baseCells = [
+      { id: 0, pos: "0% 0%", mult: 5, type: "chest", pool: 200000 },
+      { id: 1, pos: "50% 0%", mult: 45, type: "chest", pool: 40000 },
+      { id: 2, pos: "100% 0%", mult: 25, type: "chest", pool: 30000 },
+      { id: 3, pos: "0% 50%", mult: 5, type: "chest", pool: 200000 },
+      { id: 4, pos: "50% 50%", mult: 0, type: "hero", pool: 0 },
+      { id: 5, pos: "100% 50%", mult: 15, type: "chest", pool: 30000 },
+      { id: 6, pos: "0% 100%", mult: 5, type: "chest", pool: 30000 },
+      { id: 7, pos: "50% 100%", mult: 5, type: "chest", pool: 200000 },
+      { id: 8, pos: "100% 100%", mult: 10, type: "chest", pool: 30000 }
+    ];
+
+    const keyOptions = [
+      { label: "100", value: 100 },
+      { label: "1K", value: 1000 },
+      { label: "10K", value: 10000 },
+      { label: "50K", value: 50000 },
+      { label: "100K", value: 100000 },
+      { label: "200K", value: 200000 },
+      { label: "500K", value: 500000 },
+      { label: "1M", value: 1000000 }
+    ];
+
+    const chestIds = [0, 1, 2, 3, 5, 6, 7, 8];
+
+    let round = 247;
+    let balance = 100000;
+    let todayWin = 0;
+    let jackpot = 24934985;
+    let selectedKeyValue = 10000;
+    let timeLeft = 20;
+    let isResolving = false;
+    let activeHighlightId = null;
+    let winnerId = null;
+    let userBets = {};
+    let recentResults = [6, 5, 0, 8, 2, 1, 7];
+
+    const gridEl = document.getElementById("arena-grid");
+    const keySelectorEl = document.getElementById("key-selector");
+    const resultsStripEl = document.getElementById("results-strip");
+    const headerBalanceEl = document.getElementById("header-balance");
+    const roundNumEl = document.getElementById("round-num");
+    const jackpotEl = document.getElementById("jackpot-amount");
+    const timerDisplayEl = document.getElementById("timer-display");
+    const todayWinEl = document.getElementById("today-win");
+    const statusTextEl = document.getElementById("status-text");
+    const spinNowBtn = document.getElementById("spin-now-btn");
+    const rulesBtn = document.getElementById("rules-btn");
+    const rulesModal = document.getElementById("rules-modal");
+    const closeRulesBtn = document.getElementById("close-rules-btn");
+    const gotItBtn = document.getElementById("got-it-btn");
+
+    function formatCompact(n) {
+      if (n >= 1000000) return (n / 1000000).toFixed(n % 1000000 === 0 ? 0 : 1) + "M";
+      if (n >= 1000) return (n / 1000).toFixed(n % 1000 === 0 ? 0 : 1) + "K";
+      return String(n);
+    }
+
+    function updateHUD() {
+      headerBalanceEl.textContent = balance.toLocaleString("en-IN");
+      roundNumEl.textContent = round;
+      jackpotEl.textContent = jackpot.toLocaleString("en-US");
+      timerDisplayEl.textContent = `${timeLeft}s`;
+      todayWinEl.textContent = todayWin.toLocaleString("en-IN");
+    }
+
+    function renderKeys() {
+      keySelectorEl.innerHTML = "";
+      keyOptions.forEach((k) => {
+        const active = k.value === selectedKeyValue;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = active
+          ? "flex items-center justify-center gap-gutter-xs py-gutter-xs px-gutter-xs rounded-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-mono text-label-sm"
+          : "flex items-center justify-center gap-gutter-xs py-gutter-xs px-gutter-xs rounded-sm bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant font-mono text-label-sm";
+        btn.innerHTML = `<span class="material-symbols-outlined text-label-sm" aria-hidden="true">key</span><span>${k.label}</span>`;
+        btn.addEventListener("click", () => {
+          selectedKeyValue = k.value;
+          renderKeys();
+        });
+        keySelectorEl.appendChild(btn);
+      });
+    }
+
+    function renderResults() {
+      resultsStripEl.innerHTML = "";
+      recentResults.slice(0, 6).forEach((cid, index) => {
+        const cellData = baseCells.find((c) => c.id === cid) || baseCells[0];
+        const badge = document.createElement("div");
+        badge.className = "relative w-9 h-9 rounded-sm overflow-hidden border border-light-outline-variant dark:border-dark-outline-variant shrink-0";
+        badge.innerHTML = `
+          <div class="w-full h-full" style="background-image:url('https://lh3.googleusercontent.com/aida/ALJJyrAavr4RwpLs5zH-zlRRBhEb2qIDVttaAEIthPoRKDi1Teue3oOjJesXcuLWrBdwxOlwT1LVC2XZRDFi8DPg05rEUj5ikwr0jhQ-evyZjromN8Eiy6tVph2rRa3gVaTCW1GOc8IrYwjhF_dH-N_pwTS0lpZ4T8EljcatxiiABy_4VbinKjEyjGgWBYQEgpsr_Ort5uOukDXWnqDbmDpzr2RV6LzcdFw8tDyCNfv_9DVG7VFlCSAyooNk54NqUjY');background-size:304% 304%;background-position:${cellData.pos};"></div>
+          ${index === 0 ? '<span class="absolute top-0 left-0 px-gutter-xs bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm leading-none">NEW</span>' : ''}
+        `;
+        resultsStripEl.appendChild(badge);
+      });
+    }
+
+    const preloadOpenChest = new Image();
+    preloadOpenChest.src = "https://lh3.googleusercontent.com/aida/ALJJyrDUc2I9vncCQle_8S_pGY2WKAk_L0TOTb7oHL-2rChptiHiFE6kjWo0ooj5OcsplMwmr_Im5g1n1RzTA8VpCCPk9imxw9Tia3YHvUGu831WwVyi8djylzBQ3KLO_HkoKAh2LmecQ0WZxqmLkDzoIv54HWcuLeb5tX_7xTc7_oqJlrd48fYR-MmzDE2mVvo0gr9yBH1SWxv67WW22RNp1-11yMR1veO75CJxmw3jWWTQ8Cbrj-rzi0q-vnM";
+
+    function renderGrid() {
+      gridEl.innerHTML = "";
+      baseCells.forEach((item, idx) => {
+        const cell = document.createElement("button");
+        cell.type = "button";
+        const isWinner = winnerId === item.id;
+        const isHighlighted = activeHighlightId === item.id || isWinner;
+        const hasBet = (userBets[item.id] || 0) > 0;
+        const isDimmed = winnerId !== null && !isWinner && item.type === "chest";
+
+        cell.className = `vault-cell ${item.type} rounded-DEFAULT border-2 ${
+          isHighlighted
+            ? "border-light-primary dark:border-dark-primary hero-active"
+            : hasBet
+            ? "border-light-secondary dark:border-dark-secondary"
+            : "border-light-outline-variant dark:border-dark-outline-variant"
+        } bg-light-surface-container dark:bg-dark-surface-container`;
+        cell.style.setProperty("--idx", idx);
+        if (isDimmed) cell.classList.add("opened");
+        if (isWinner) cell.classList.add("chest-open");
+
+        const art = document.createElement("div");
+        art.className = "vault-art";
+        art.style.backgroundPosition = item.pos;
+        cell.appendChild(art);
+
+        if (item.type === "chest") {
+          const poolPill = document.createElement("span");
+          poolPill.className = "absolute top-1 left-1/2 -translate-x-1/2 px-gutter-xs rounded-full bg-dark-surface/85 text-dark-primary font-mono text-label-sm tabular-nums";
+          poolPill.textContent = formatCompact(item.pool + (userBets[item.id] || 0));
+          cell.appendChild(poolPill);
+
+          if (hasBet) {
+            const betPill = document.createElement("span");
+            betPill.className = "absolute bottom-1 left-1 px-gutter-xs rounded-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-mono text-label-sm tabular-nums";
+            betPill.textContent = formatCompact(userBets[item.id]);
+            cell.appendChild(betPill);
+          }
+
+          if (isWinner) {
+            const winMult = document.createElement("span");
+            winMult.className = "absolute bottom-1 right-1 px-gutter-xs rounded-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-mono text-label-sm tabular-nums";
+            winMult.textContent = `×${item.mult}`;
+            cell.appendChild(winMult);
+          }
+        }
+
+        const ring = document.createElement("div");
+        ring.className = "burst-ring";
+        cell.appendChild(ring);
+
+        const reward = document.createElement("div");
+        reward.className = "float-reward font-mono text-headline-lg text-light-primary dark:text-dark-primary";
+        cell.appendChild(reward);
+
+        cell.addEventListener("click", () => placeBet(item, cell, reward));
+        gridEl.appendChild(cell);
+      });
+    }
+
+    function placeBet(item, cell, rewardEl) {
+      if (isResolving || item.type !== "chest") return;
+      if (balance < selectedKeyValue) {
+        statusTextEl.textContent = "पर्याप्त सिक्के नहीं हैं! छोटी चाबी चुनें।";
+        return;
+      }
+
+      balance -= selectedKeyValue;
+      userBets[item.id] = (userBets[item.id] || 0) + selectedKeyValue;
+      jackpot += selectedKeyValue;
+      rewardEl.textContent = `+${formatCompact(selectedKeyValue)}`;
+      cell.classList.remove("popping");
+      void cell.offsetWidth;
+      cell.classList.add("popping");
+      statusTextEl.textContent = `×${item.mult} चेस्ट पर ${formatCompact(selectedKeyValue)} बेट लगी!`;
+      updateHUD();
+      setTimeout(renderGrid, 220);
+    }
+
+    function resolveRound() {
+      if (isResolving) return;
+      isResolving = true;
+      timeLeft = 0;
+      updateHUD();
+      statusTextEl.textContent = "विजेता चेस्ट चुनी जा रही है...";
+
+      let steps = 0;
+      const totalSteps = 14 + Math.floor(Math.random() * 8);
+      const spinInterval = setInterval(() => {
+        activeHighlightId = chestIds[steps % chestIds.length];
+        renderGrid();
+        steps += 1;
+
+        if (steps >= totalSteps) {
+          clearInterval(spinInterval);
+          const chosenWinner = chestIds[Math.floor(Math.random() * chestIds.length)];
+          activeHighlightId = null;
+          winnerId = chosenWinner;
+          const winCell = baseCells.find((c) => c.id === chosenWinner);
+          const betOnWinner = userBets[chosenWinner] || 0;
+          const payout = betOnWinner * winCell.mult;
+
+          if (payout > 0) {
+            balance += payout;
+            todayWin += payout;
+            statusTextEl.textContent = `जीत! ×${winCell.mult} चेस्ट से +${payout.toLocaleString("en-IN")} मिले!`;
+          } else {
+            statusTextEl.textContent = `राउंड ${round} विजेता: ×${winCell.mult} चेस्ट!`;
+          }
+
+          jackpot += Math.floor(Math.random() * 1200000) + 250000;
+          recentResults.unshift(chosenWinner);
+          updateHUD();
+          renderResults();
+          renderGrid();
+
+          setTimeout(() => {
+            round += 1;
+            timeLeft = 20;
+            winnerId = null;
+            userBets = {};
+            isResolving = false;
+            statusTextEl.textContent = "नया राउंड शुरू! बेट लगाने के लिए चेस्ट चुनें।";
+            updateHUD();
+            renderGrid();
+          }, 2600);
+        }
+      }, 110);
+    }
+
+    setInterval(() => {
+      if (isResolving) return;
+      if (timeLeft > 1) {
+        timeLeft -= 1;
+        updateHUD();
+      } else {
+        resolveRound();
+      }
+    }, 1000);
+
+    spinNowBtn.addEventListener("click", resolveRound);
+    rulesBtn.addEventListener("click", () => { rulesModal.hidden = false; });
+    closeRulesBtn.addEventListener("click", () => { rulesModal.hidden = true; });
+    gotItBtn.addEventListener("click", () => { rulesModal.hidden = true; });
+
+    updateHUD();
+    renderKeys();
+    renderResults();
+    renderGrid();
+  </script>
+
+
+</body></html>
