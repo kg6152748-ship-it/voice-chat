@@ -175,3 +175,119 @@ function openPanel(sock, s) {
     });
   };
 })();
+
+// Room setup: नीचे की पट्टी, ⏻ menu, profile card
+addEventListener('DOMContentLoaded', () => {
+  const css = document.createElement('style');
+  css.textContent = `
+  button[aria-label="Animal Greedy"], button[aria-label="Dragon Vault"] { display: none; }
+  footer { display: flex; align-items: center; gap: 4px; padding-left: 8px; padding-right: 8px; }
+  footer #text { flex: 1 1 80px; width: 80px; min-width: 0; padding: 10px; }
+  footer button, footer #gopen { position: static; flex: none; width: 38px; height: 38px; padding: 0; border-radius: 50%; font-size: 18px; }
+  footer #mic, footer #rocketBtn { display: none; }
+  footer #gopen { background: linear-gradient(135deg, #5ee8a0, #19a8f0); }
+  footer #send { display: none; }
+  footer.typing button { display: none; }
+  footer.typing #send { display: block; }
+  .sheet { position: fixed; inset: 0; z-index: 30; display: flex; align-items: flex-end; background: #0008; }
+  .sheet.top { align-items: flex-start; justify-content: space-around; padding-top: 40px; }
+  .sheet.top button, #back { width: 72px; height: 72px; border: 0; border-radius: 50%; background: #ffffff30; color: #fff; font-size: 30px; }
+  .sheet .card2 { width: 100%; background: #fff; color: #222; border-radius: 22px 22px 0 0; overflow: hidden; text-align: center; padding-bottom: 16px; }
+  .sheet .pcov { height: 130px; background: linear-gradient(#27a7e0, #8fe3f0 65%, #ffe2a8); }
+  .sheet .pic { width: 100px; height: 100px; margin: -50px auto 8px; border-radius: 50%; border: 4px solid #e9b949; background: #ff8a3d center / cover; color: #fff; font-size: 42px; line-height: 100px; }
+  .sheet .row { display: flex; gap: 10px; justify-content: center; padding: 14px 16px 0; flex-wrap: wrap; }
+  .sheet .row button { border: 0; border-radius: 30px; padding: 14px 22px; background: #00d9d0; color: #fff; font-size: 16px; }
+  #back { position: fixed; right: 14px; bottom: 90px; z-index: 30; background: #6a4cff; }`;
+  document.head.append(css);
+
+  const el = (tag, parent, text = '', cls = '') => {
+    const e = document.createElement(tag);
+    e.textContent = text;
+    e.className = cls;
+    parent.append(e);
+    return e;
+  };
+  const sheet = cls => {
+    const s = el('div', document.body, '', 'sheet ' + cls);
+    s.onclick = e => { if (e.target === s) s.remove(); };
+    return s;
+  };
+  const button = (parent, label, action) => {
+    const b = el('button', parent, label);
+    b.onclick = () => { b.closest('.sheet')?.remove(); action(); };
+    return b;
+  };
+  const menu = items => {
+    const card = el('div', sheet(''), '', 'card2');
+    const row = el('div', card, '', 'row');
+    items.forEach(([label, action]) => button(row, label, action));
+  };
+  const game = name => document.querySelector(`[aria-label="${name}"]`)?.click();
+
+  const foot = document.querySelector('footer');
+  const text = $('text');
+  text.placeholder = 'Say Hi';
+  foot.prepend(text);
+  text.addEventListener('input', () => foot.classList.toggle('typing', !!text.value));
+  $('send').addEventListener('click', () => foot.classList.remove('typing'));
+  const add = (icon, action) => {
+    const b = el('button', foot, icon);
+    b.onclick = action;
+    return b;
+  };
+  add('🔔', () => alert($('status').title || 'कोई नया notice नहीं'));
+  add('▦', () => menu([
+    ['⚙️ Settings', () => $('gear').hidden ? alert('Settings सिर्फ़ मालिक के लिए है') : $('gear').click()],
+    ['🚀 रॉकेट', () => $('rocketBtn').click()]
+  ]));
+  add('🎮', () => menu([
+    ['🎰 Animal Greedy', () => game('Animal Greedy')],
+    ['🐉 Dragon Vault', () => game('Dragon Vault')]
+  ]));
+  const base = wireSettings;
+  wireSettings = sock => {
+    base(sock);
+    foot.append($('gopen'));
+  };
+
+  // ⏻: छोटा करें या बाहर निकलें
+  const back = el('button', document.body, '🎙️');
+  back.id = 'back';
+  back.hidden = true;
+  const restore = () => { back.hidden = true; $('start').hidden = true; };
+  back.onclick = restore;
+  $('leave').textContent = '⏻';
+  const exit = () => { if (socket) leaveRoom(); };
+  $('leave').onclick = () => {
+    const s = sheet('top');
+    button(s, '↙', () => { $('start').hidden = false; back.hidden = false; }).title = 'छोटा करें';
+    button(s, '⏻', exit).title = 'बाहर निकलें';
+  };
+  // छोटा किए room के रहते दूसरा room खोलें, तो पहला छोड़ दें
+  $('start').addEventListener('click', e => {
+    if (!back.hidden && e.target.closest('#list, #enter, #create, #join')) { back.hidden = true; exit(); }
+  }, true);
+
+  // भरी seat दबाने पर profile card
+  $('seats').addEventListener('click', e => {
+    const seat = e.target.closest('#seats > *');
+    const n = [...$('seats').children].indexOf(seat);
+    const p = seats[n];
+    if (!p || !socket) return;
+    e.stopPropagation();
+    const card = el('div', sheet(''), '', 'card2');
+    el('div', card, '', 'pcov');
+    const pic = el('div', card, '', 'pic');
+    if (!p.photo) pic.textContent = (p.name || '?')[0];
+    if (p.photo) pic.style.backgroundImage = `url("${p.photo}")`;
+    el('h3', card, p.name);
+    el('small', card, n ? 'Seat ' + n : 'Host');
+    const row = el('div', card, '', 'row');
+    if (p.id === socket.id) button(row, 'Mic छोड़ें', () => { micOn = false; socket.emit('unseat'); });
+    if (p.id === socket.id) button(row, 'Mic चालू / बंद', () => $('mic').click());
+    button(row, '🎁 Gift', () => {
+      $('gopen').click();
+      setTimeout(() => { const to = document.querySelector('#gbox select'); if (to) to.value = n; }, 700);
+    });
+  }, true);
+});
