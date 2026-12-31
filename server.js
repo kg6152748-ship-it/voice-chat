@@ -298,6 +298,28 @@ io.on('connection', socket => {
   });
 
   let lastGift = 0;
+  // gift के coins से रॉकेट भरता और उड़ता है
+  const addRocket = coins => {
+    const { r, view } = rocketState(room());
+    const me = r.pts.get(socket.data.user) || { name: socket.data.name, coins: 0 };
+    me.coins += coins;
+    r.pts.set(socket.data.user, me);
+    r.n += coins;
+    if (r.n >= view.goal) {
+      toRoom().emit('launch', { level: r.level, top: rocketState(room()).view.top });
+      r.n = 0;
+      r.pts.clear();
+      if (++r.level > 4) { r.level = 0; r.round = (r.round % 12) + 1; }
+    }
+    toRoom().emit('rocket', rocketState(room()).view);
+  };
+
+  socket.on('people', done => {
+    if (!inRoom() || typeof done !== 'function') return;
+    done([...io.sockets.adapter.rooms.get(channel(room())) || []]
+      .map(id => ({ id, name: io.sockets.sockets.get(id)?.data.name })));
+  });
+
   // 🎁 gift box
   socket.on('gifts', done => typeof done === 'function' && done(TABS));
   let lastBox = 0;
@@ -305,16 +327,19 @@ io.on('connection', socket => {
     const g = TABS[d?.tab]?.[d.i];
     if (!inRoom() || !g || ![1, 10, 99].includes(d.qty) || Date.now() - lastBox < 500) return;
     lastBox = Date.now();
-    const to = d.to === 'all' ? null : seats()[d.to];
-    if (d.to !== 'all' && !to) return socket.emit('chat', { text: 'वह seat खाली है' });
+    const here = io.sockets.adapter.rooms.get(channel(room()));
+    const to = d.to !== 'all' && here?.has(d.to) ? io.sockets.sockets.get(d.to)?.data : null;
+    if (d.to !== 'all' && !to) return socket.emit('chat', { text: 'वह user room में नहीं है' });
+    const seat = Object.keys(seats()).find(n => seats()[n].id === d.to);
     try {
       const have = await balance(socket.data.user);
       const cost = g[2] * d.qty;
       if (have < cost) return socket.emit('chat', { text: 'Wallet में coins कम हैं' });
       await db('SET', 'coins:' + socket.data.user, have - cost);
       socket.emit('wallet', have - cost);
-      toRoom().emit('gifted', { icon: g[0], to: to ? d.to : 'all' });
+      toRoom().emit('gifted', { icon: g[0], to: seat ?? 'all' });
       toRoom().emit('chat', { text: `${socket.data.name} ने ${to ? to.name : 'सबको'} ${g[0]} ${g[1]} ×${d.qty} भेजा` });
+      addRocket(cost);
     } catch (e) {
       console.error(e);
     }
@@ -330,19 +355,7 @@ io.on('connection', socket => {
     } catch (e) {
       return console.error(e);
     }
-    const { r, view } = rocketState(room());
-    const me = r.pts.get(socket.data.user) || { name: socket.data.name, coins: 0 };
-    me.coins += GIFTS[i];
-    r.pts.set(socket.data.user, me);
-    r.n += GIFTS[i];
-    toRoom().emit('chat', { text: socket.data.name + ' ने ' + GIFTS[i].toLocaleString('en-IN') + ' coins भेजे' });
-    if (r.n >= view.goal) {
-      toRoom().emit('launch', { level: r.level, top: rocketState(room()).view.top });
-      r.n = 0;
-      r.pts.clear();
-      if (++r.level > 4) { r.level = 0; r.round = (r.round % 12) + 1; }
-    }
-    toRoom().emit('rocket', rocketState(room()).view);
+    addRocket(GIFTS[i]);
   });
 
   socket.on('disconnect', () => {
