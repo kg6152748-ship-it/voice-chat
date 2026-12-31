@@ -242,7 +242,9 @@ addEventListener('DOMContentLoaded', () => {
   add('🔔', () => alert($('status').title || 'कोई नया notice नहीं'));
   add('▦', () => menu([
     ['⚙️ Settings', () => $('gear').hidden ? alert('Settings सिर्फ़ मालिक के लिए है') : $('gear').click()],
-    ['🚀 रॉकेट', () => $('rocketBtn').click()]
+    ['🚀 रॉकेट', () => $('rocketBtn').click()],
+    ['🧧 Lucky Pocket', () => menu([[10000, '10K'], [50000, '50K'], [500000, '500K'], [1000000, '1M']]
+      .map(([n, label]) => ['🧧 ' + label, () => socket?.emit('pocket', n)]))]
   ]));
   add('🎮', () => menu([
     ['🎰 Animal Greedy', () => game('Animal Greedy')],
@@ -294,4 +296,25 @@ addEventListener('DOMContentLoaded', () => {
       $('gopen').click();
     });
   }, true);
+});
+
+// 🧧 Lucky Pocket आने पर खोलने का button
+addEventListener('DOMContentLoaded', () => {
+  const list = document.createElement('div');
+  list.style.cssText = 'position:fixed;left:12px;right:12px;top:80px;z-index:25;display:grid;gap:8px';
+  document.body.append(list);
+  const base = wireSettings;
+  wireSettings = sock => {
+    base(sock);
+    sock.on('pocket', ({ id, name, amount }) => {
+      const b = document.createElement('button');
+      b.dataset.id = id;
+      b.textContent = `🧧 ${name} का ${amount.toLocaleString('en-IN')} वाला Lucky Pocket · खोलें`;
+      b.style.cssText = 'padding:14px;border:2px solid #ffd369;border-radius:30px;background:#d92b3a;color:#fff;font-size:15px';
+      b.onclick = () => { b.remove(); sock.emit('grab', id); };
+      list.append(b);
+    });
+    sock.on('pocketend', id => list.querySelector(`[data-id="${id}"]`)?.remove());
+    sock.on('disconnect', () => list.replaceChildren());
+  };
 });
