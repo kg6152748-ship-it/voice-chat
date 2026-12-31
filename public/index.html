@@ -166,6 +166,42 @@ async function saveProfile() {
   }
 }
 
+// login के बाद app खोलो और इस फ़ोन पर याद रखो
+function enter(p) {
+  try { localStorage.setItem('session', p.session); } catch (e) {}
+  session = p.session;
+  photo = p.photo;
+  $('name').value = p.name;
+  $('preview').src = photo || blank;
+  $('gbtn').hidden = true;
+  for (const id of ['top', 'pages', 'nav']) $(id).hidden = false;
+  $('login').hidden = true;
+  showPage('joinbox');
+  loadRooms();
+  $('who').textContent = p.saved ? 'Login हो गया ✅' : '⚠️ Database नहीं जुड़ा, profile बाद में मिट जाएगी';
+}
+
+async function restore() {
+  let saved;
+  try { saved = localStorage.getItem('session'); } catch (e) {}
+  if (!saved) return;
+  $('who').textContent = 'Login हो रहा है...';
+  try {
+    const res = await fetch('/me', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ session: saved }) });
+    if (res.status === 401) {
+      localStorage.removeItem('session');
+      $('who').textContent = 'दोबारा Google से login करें';
+      return;
+    }
+    if (!res.ok) throw new Error(res.status);
+    enter(await res.json());
+  } catch (e) {
+    $('who').textContent = 'Server से जुड़ रहे हैं...';
+    setTimeout(restore, 5000);
+  }
+}
+addEventListener('DOMContentLoaded', restore);
+
 function startGoogle() {
   google.accounts.id.initialize({
     client_id: '301417008269-ok4vgbcqlmf5mhj88q6p04ki7a2k1phd.apps.googleusercontent.com',
@@ -173,16 +209,7 @@ function startGoogle() {
       $('who').textContent = 'Profile खुल रही है...';
       try {
         const p = await post('/login', { token: r.credential });
-        session = p.session;
-        photo = p.photo;
-        $('name').value = p.name;
-        $('preview').src = photo || blank;
-        $('gbtn').hidden = true;
-        for (const id of ['top', 'pages', 'nav']) $(id).hidden = false;
-        $('login').hidden = true;
-        showPage('joinbox');
-        loadRooms();
-        $('who').textContent = p.saved ? 'Login हो गया ✅' : '⚠️ Database नहीं जुड़ा, profile बाद में मिट जाएगी';
+        enter(p);
       } catch (e) {
         $('who').textContent = 'Login नहीं हुआ, दोबारा कोशिश करें';
       }

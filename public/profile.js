@@ -78,6 +78,13 @@ async function loadCoins() {
 }
 new MutationObserver(() => { if (!box.hidden) loadCoins(); }).observe(box, { attributes: true, attributeFilter: ['hidden'] });
 for (const [icon, name] of [['🛍️', 'Store'], ['🏅', 'Medal'], ['🛡️', 'Level'], ['👑', 'VIP'], ['⚙️', 'Settings']]) item(icon, name);
+item('🚪', 'Logout', async () => {
+  if (!confirm('Logout करना है?')) return;
+  try { await post('/logout', { session }); } catch (e) {}
+  try { localStorage.removeItem('session'); } catch (e) {}
+  window.google?.accounts.id.disableAutoSelect();
+  location.reload();
+});
 
 const paint = () => {
   title.textContent = $('name').value || 'Guest';
