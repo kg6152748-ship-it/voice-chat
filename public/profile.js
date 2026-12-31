@@ -54,6 +54,20 @@ item('🎁', 'दोस्तों को बुलाएँ', async () => {
   } catch (e) {}
 });
 const wallet = item('👛', 'Wallet', () => loadCoins());
+let adding = false;
+const addCoins = item('➕', '10M coins जोड़ें', async () => {
+  if (adding || !confirm('Wallet में 1 करोड़ (10M) practice coins जोड़ें?')) return;
+  adding = true;
+  try {
+    await post('/wallet', { session, delta: 10000000 });
+    await loadCoins();
+    alert('10M coins जुड़ गए');
+  } catch (e) {
+    alert('Coins नहीं जुड़े, दोबारा करें');
+  }
+  adding = false;
+});
+addCoins.querySelector('em').textContent = '›';
 async function loadCoins() {
   try {
     const { coins } = await post('/wallet', { session });
