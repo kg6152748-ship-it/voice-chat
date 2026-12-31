@@ -247,6 +247,8 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     @keyframes boxShake { 0%,100% { transform: rotate(0); } 20%,60% { transform: rotate(-6deg); } 40%,80% { transform: rotate(6deg); } }
     @keyframes lidUp { to { transform: translateY(-24%) scaleY(.8) rotate(-7deg); } }
     @keyframes goldOut { from { opacity: 0; transform: translateY(20px) scale(.4); } to { opacity: 1; transform: translateY(-4px) scale(1.15); } }
+    /* jackpot हटाया: सिर्फ़ timer और button रहेंगे */
+    section[aria-label="जैकपॉट और टाइमर"] > div:first-child, #jackpot-amount { display: none !important; }
 </style>
 </head>
 <body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body">
@@ -283,7 +285,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-primary dark:text-dark-primary tracking-wider">JACKPOT</span>
       </div>
       <div id="jackpot-amount" data-design-text-token="display-lg-mobile" class="font-mono text-display-lg-mobile text-light-on-surface dark:text-dark-on-surface tabular-nums">
-        24,934,985
+        0
       </div>
       <div class="w-full flex items-center justify-between pt-gutter-xs border-t border-light-outline-variant dark:border-dark-outline-variant">
         <span id="phase-label" data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
@@ -380,7 +382,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     let round = 247;
     let balance = 0; // Wallet से आएगा
     let todayWin = 0;
-    let jackpot = 24934985;
+    let jackpot = 0;
     let selectedKeyValue = 10000;
     let timeLeft = 20;
     let isResolving = false;
@@ -493,15 +495,9 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         if (item.type === "chest") {
           const poolPill = document.createElement("span");
           poolPill.className = "absolute top-1 left-1/2 -translate-x-1/2 px-gutter-xs rounded-full bg-dark-surface/85 text-dark-primary font-mono text-label-sm tabular-nums";
-          poolPill.textContent = formatCompact(item.pool + (userBets[item.id] || 0));
+          poolPill.textContent = formatCompact(userBets[item.id] || 0);
+          poolPill.hidden = !hasBet; // सिर्फ़ user का दाँव दिखे
           cell.appendChild(poolPill);
-
-          if (hasBet) {
-            const betPill = document.createElement("span");
-            betPill.className = "absolute bottom-1 left-1 px-gutter-xs rounded-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-mono text-label-sm tabular-nums";
-            betPill.textContent = formatCompact(userBets[item.id]);
-            cell.appendChild(betPill);
-          }
 
           if (isWinner) {
             const winMult = document.createElement("span");
@@ -573,8 +569,6 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           } else {
             statusTextEl.textContent = `राउंड ${round} विजेता: ×${winCell.mult} चेस्ट!`;
           }
-
-          jackpot += Math.floor(Math.random() * 1200000) + 250000;
           recentResults.unshift(chosenWinner);
           updateHUD();
           renderResults();
