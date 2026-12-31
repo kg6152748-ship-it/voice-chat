@@ -211,6 +211,11 @@ const rocketState = id => {
   return { r, view: { level: r.level, round: r.round, n: r.n, goal, top } };
 };
 
+// 🧧 Lucky Pocket: 5 लोग लूट सकते हैं, 60 सेकंड बाद बचे coins भेजने वाले को वापस
+const pockets = {};
+let pocketId = 0;
+const addCoins = async (user, n) => db('SET', 'coins:' + user, await balance(user) + n);
+
 io.on('connection', socket => {
   const room = () => socket.data.room;
   const inRoom = () => Boolean(room()) && socket.rooms.has(channel(room()));
@@ -342,6 +347,48 @@ io.on('connection', socket => {
     if (!inRoom() || typeof done !== 'function') return;
     done([...io.sockets.adapter.rooms.get(channel(room())) || []]
       .map(id => ({ id, name: io.sockets.sockets.get(id)?.data.name })));
+  });
+
+  let lastPocket = 0;
+  socket.on('pocket', async amount => {
+    if (!inRoom() || ![10000, 50000, 500000, 1000000].includes(amount) || Date.now() - lastPocket < 3000) return;
+    lastPocket = Date.now();
+    const at = room(), sender = socket.data.user, name = socket.data.name;
+    try {
+      const have = await balance(sender);
+      if (have < amount) return socket.emit('chat', { text: 'Wallet में coins कम हैं' });
+      await db('SET', 'coins:' + sender, have - amount);
+      const id = ++pocketId;
+      pockets[id] = { room: at, left: amount, slots: 5, got: new Set() };
+      io.to(channel(at)).emit('pocket', { id, name, amount });
+      setTimeout(async () => {
+        const rest = pockets[id].left;
+        delete pockets[id];
+        io.to(channel(at)).emit('pocketend', id);
+        if (rest) await addCoins(sender, rest).catch(console.error);
+      }, 60000);
+    } catch (e) {
+      console.error(e);
+    }
+  });
+
+  socket.on('grab', async id => {
+    const p = pockets[id];
+    if (!inRoom() || !p || p.room !== room()) return;
+    const user = socket.data.user;
+    if (p.got.has(user) || !p.slots) return socket.emit('chat', { text: p.got.has(user) ? 'आप ले चुके हैं' : 'Pocket खाली हो गया' });
+    // आख़िरी वाले को सारा बचा हुआ, बाक़ी को random हिस्सा
+    const share = p.slots === 1 ? p.left : Math.max(1, Math.floor(Math.random() * (p.left / p.slots) * 2));
+    p.got.add(user);
+    p.slots--;
+    p.left -= share;
+    try {
+      await addCoins(user, share);
+      toRoom().emit('chat', { text: `🧧 ${socket.data.name} ने ${share.toLocaleString('en-IN')} coins लूटे` });
+      if (!p.slots) toRoom().emit('pocketend', id);
+    } catch (e) {
+      console.error(e);
+    }
   });
 
   // 🎁 gift box
