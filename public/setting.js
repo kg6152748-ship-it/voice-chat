@@ -81,6 +81,7 @@ function openPanel(sock, s) {
 }
 
 // 🎁 Gift box
+let wanted = null; // profile card से चुना user
 (() => {
   const css = document.createElement('style');
   css.textContent = `
@@ -107,12 +108,11 @@ function openPanel(sock, s) {
   const base = wireSettings;
   wireSettings = sock => {
     base(sock);
-    let taken = {}, box, money;
+    let box, money;
     const open = make('button', document.body, '🎁');
     open.id = 'gopen';
     const close = () => { box?.remove(); box = null; };
     const show = n => { if (money) money.textContent = '🪙 ' + n.toLocaleString('en-IN'); };
-    sock.on('seats', s => { taken = s; });
     sock.on('wallet', show);
     sock.on('disconnect', () => { close(); open.remove(); });
 
@@ -124,7 +124,11 @@ function openPanel(sock, s) {
       make('span', top, 'किसे:');
       const to = make('select', top);
       to.add(new Option('सबको (All)', 'all'));
-      for (const [n, p] of Object.entries(taken)) to.add(new Option((+n ? 'Seat ' + n : 'Host') + ': ' + p.name, n));
+      sock.emit('people', list => {
+        for (const p of list) to.add(new Option(p.id === sock.id ? p.name + ' (मैं)' : p.name, p.id));
+        if (wanted) to.value = wanted;
+        wanted = null;
+      });
       const x = make('button', top, '✖');
       x.style.marginLeft = 'auto';
       x.onclick = close;
@@ -157,7 +161,7 @@ function openPanel(sock, s) {
       send.id = 'gsend';
       send.onclick = () => {
         if (!pick) return alert('पहले gift चुनें');
-        sock.emit('sendgift', { ...pick, qty: +qty.value, to: to.value === 'all' ? 'all' : +to.value });
+        sock.emit('sendgift', { ...pick, qty: +qty.value, to: to.value });
       };
       showTab(Object.keys(tabs)[0]);
     });
@@ -286,8 +290,8 @@ addEventListener('DOMContentLoaded', () => {
     if (p.id === socket.id) button(row, 'Mic छोड़ें', () => { micOn = false; socket.emit('unseat'); });
     if (p.id === socket.id) button(row, 'Mic चालू / बंद', () => $('mic').click());
     button(row, '🎁 Gift', () => {
+      wanted = p.id;
       $('gopen').click();
-      setTimeout(() => { const to = document.querySelector('#gbox select'); if (to) to.value = n; }, 700);
     });
   }, true);
 });
