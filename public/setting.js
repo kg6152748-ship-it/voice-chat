@@ -79,3 +79,99 @@ function openPanel(sock, s) {
     box.remove();
   };
 }
+
+// 🎁 Gift box
+(() => {
+  const css = document.createElement('style');
+  css.textContent = `
+  #gopen { position: fixed; left: 12px; bottom: 90px; z-index: 5; width: 52px; height: 52px; border: 0; border-radius: 50%; font-size: 28px; }
+  #gbox { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; max-height: 62%; display: flex; flex-direction: column; gap: 10px; padding: 12px; background: #10172b; color: #fff; border-radius: 20px 20px 0 0; }
+  #gbox button, #gbox select { border: 1px solid transparent; border-radius: 16px; padding: 6px 12px; background: #222c47; color: #fff; }
+  #gbox .row { display: flex; gap: 8px; align-items: center; overflow-x: auto; flex: none; }
+  #gbox .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; overflow-y: auto; }
+  #gbox .grid button { font-size: 12px; padding: 6px 2px; background: none; }
+  #gbox .grid b { display: block; font-size: 34px; }
+  #gbox button.on { border-color: #00d9d0; background: #1d3a50; }
+  #gbox #gsend { background: #00d9d0; margin-left: auto; }
+  .gfly { position: fixed; z-index: 60; font-size: 96px; pointer-events: none; transform: translate(-50%, -50%); }`;
+  document.head.append(css);
+  const short = n => n >= 1e6 ? +(n / 1e6).toFixed(2) + 'M' : n >= 1e3 ? +(n / 1e3).toFixed(1) + 'K' : n;
+  const make = (tag, parent, text = '', cls = '') => {
+    const e = document.createElement(tag);
+    e.textContent = text;
+    e.className = cls;
+    parent.append(e);
+    return e;
+  };
+
+  const base = wireSettings;
+  wireSettings = sock => {
+    base(sock);
+    let taken = {}, box, money;
+    const open = make('button', document.body, '🎁');
+    open.id = 'gopen';
+    const close = () => { box?.remove(); box = null; };
+    const show = n => { if (money) money.textContent = '🪙 ' + n.toLocaleString('en-IN'); };
+    sock.on('seats', s => { taken = s; });
+    sock.on('wallet', show);
+    sock.on('disconnect', () => { close(); open.remove(); });
+
+    open.onclick = () => sock.emit('gifts', tabs => {
+      close();
+      box = make('div', document.body);
+      box.id = 'gbox';
+      const top = make('div', box, '', 'row');
+      make('span', top, 'किसे:');
+      const to = make('select', top);
+      to.add(new Option('सबको (All)', 'all'));
+      for (const [n, p] of Object.entries(taken)) to.add(new Option((+n ? 'Seat ' + n : 'Host') + ': ' + p.name, n));
+      const x = make('button', top, '✖');
+      x.style.marginLeft = 'auto';
+      x.onclick = close;
+      const bar = make('div', box, '', 'row');
+      const grid = make('div', box, '', 'grid');
+      let pick;
+      const showTab = name => {
+        pick = null;
+        for (const b of bar.children) b.className = b.textContent === name ? 'on' : '';
+        grid.textContent = '';
+        tabs[name].forEach(([icon, label, price], i) => {
+          const b = make('button', grid);
+          make('b', b, icon);
+          make('div', b, label);
+          make('small', b, '🪙 ' + short(price));
+          b.onclick = () => {
+            for (const c of grid.children) c.className = '';
+            b.className = 'on';
+            pick = { tab: name, i };
+          };
+        });
+      };
+      for (const name of Object.keys(tabs)) make('button', bar, name).onclick = () => showTab(name);
+      const foot = make('div', box, '', 'row');
+      money = make('span', foot);
+      post('/wallet', { session }).then(r => show(r.coins)).catch(() => {});
+      const qty = make('select', foot);
+      for (const n of [1, 10, 99]) qty.add(new Option('×' + n, n));
+      const send = make('button', foot, 'Send');
+      send.id = 'gsend';
+      send.onclick = () => {
+        if (!pick) return alert('पहले gift चुनें');
+        sock.emit('sendgift', { ...pick, qty: +qty.value, to: to.value === 'all' ? 'all' : +to.value });
+      };
+      showTab(Object.keys(tabs)[0]);
+    });
+
+    sock.on('gifted', ({ icon, to }) => {
+      const e = make('div', document.body, icon, 'gfly');
+      const r = to === 'all' ? null : $('seats').children[to]?.getBoundingClientRect();
+      const end = { left: r ? r.left + r.width / 2 + 'px' : '50%', top: r ? r.top + r.height / 2 + 'px' : '35%' };
+      e.animate([
+        { left: '50%', top: '100%', scale: '0.3' },
+        { left: '50%', top: '50%', scale: '1.5', offset: 0.5 },
+        { ...end, scale: r ? '0.5' : '1.8' }
+      ], { duration: 1800, fill: 'forwards' });
+      setTimeout(() => e.remove(), 2200);
+    });
+  };
+})();
