@@ -24,6 +24,7 @@ async function db(...cmd) {
     if (c === 'HVALS') return [...hash.values()];
     if (c === 'HGET') return hash.get(a) ?? null;
     if (c === 'HSETNX' && hash.has(a)) return 0;
+    if (c === 'HDEL') return Number(hash.delete(a));
     hash.set(a, b);
     return 1;
   }
@@ -262,6 +263,124 @@ app.post('/level', async (req, res) => {
     const claimed = (await db('HVALS', 'lvclaim:' + user)).map(Number);
     const rewards = Array.from({ length: 199 }, (_, i) => ({ level: i + 2, coins: levelCoins(i + 2), days: levelDays(i + 2) }));
     res.json({ xp: perk.xp, level, claimed, rewards });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: 'db' });
+  }
+});
+
+// 👥 Follow, Relationship
+const RELATIONS = ['Couple', 'Bro', 'Sister', 'Friend'];
+const list = async key => (await db('HVALS', key)).map(x => JSON.parse(x));
+const card = async user => {
+  const p = await getProfile(user);
+  return { uid: await userId(user), name: p?.name || 'Guest', photo: p?.photo || '' };
+};
+const userPage = async (me, user) => {
+  const mine = me === user;
+  const followers = await list('fans:' + user);
+  return {
+    ...await card(user), mine,
+    level: levelOf((await getPerk(user)).xp),
+    vip: (await getPerk(user)).until > Date.now(),
+    followers: followers.length,
+    following: (await list('following:' + user)).length,
+    isFollowing: followers.some(f => f.user === me),
+    relations: await Promise.all((await list('rel:' + user)).map(async r =>
+      ({ ...await card(r.user), type: r.type, days: Math.floor((Date.now() - r.since) / 86400000) + 1 }))),
+    invites: mine ? await Promise.all((await list('inv:' + user)).map(async r => ({ ...await card(r.user), type: r.type }))) : []
+  };
+};
+
+// action: खाली = सिर्फ़ देखना
+app.post('/user', async (req, res) => {
+  try {
+    const { session, id, action, type } = req.body || {};
+    const me = await sessionUser(session);
+    if (!me) return res.status(401).json({ error: 'login' });
+    const user = id ? await db('GET', 'uidof:' + String(id).trim()) : me;
+    if (!user) return res.status(404).json({ error: 'इस ID का कोई user नहीं मिला' });
+    const fail = error => res.status(400).json({ error });
+    if (action) {
+      if (user === me) return fail('अपनी ही ID पर ये नहीं हो सकता');
+      const mine = await list('rel:' + me);
+      const full = async (u, t) => {
+        const all = await list('rel:' + u);
+        return all.length >= 30 || (t === 'Couple' && all.some(r => r.type === 'Couple'));
+      };
+      if (action === 'follow') {
+        await db('HSET', 'following:' + me, user, JSON.stringify({ user }));
+        await db('HSET', 'fans:' + user, me, JSON.stringify({ user: me }));
+      } else if (action === 'unfollow') {
+        await db('HDEL', 'following:' + me, user);
+        await db('HDEL', 'fans:' + user, me);
+      } else if (action === 'invite') {
+        if (!RELATIONS.includes(type)) return fail('रिश्ता चुनें');
+        if (mine.some(r => r.user === user)) return fail('इस user से पहले से रिश्ता है');
+        if (await full(me, type)) return fail('आपकी जगह भरी है (Couple सिर्फ़ एक)');
+        await db('HSET', 'inv:' + user, me, JSON.stringify({ user: me, type }));
+      } else if (action === 'accept') {
+        const raw = await db('HGET', 'inv:' + me, user);
+        if (!raw) return fail('यह invite अब नहीं है');
+        const t = JSON.parse(raw).type;
+        if (await full(me, t) || await full(user, t)) return fail('जगह भरी है (Couple सिर्फ़ एक)');
+        const since = Date.now();
+        await db('HSET', 'rel:' + me, user, JSON.stringify({ user, type: t, since }));
+        await db('HSET', 'rel:' + user, me, JSON.stringify({ user: me, type: t, since }));
+        await db('HDEL', 'inv:' + me, user);
+        await db('HDEL', 'inv:' + user, me);
+      } else if (action === 'reject') {
+        await db('HDEL', 'inv:' + me, user);
+      } else if (action === 'remove') {
+        await db('HDEL', 'rel:' + me, user);
+        await db('HDEL', 'rel:' + user, me);
+      } else return fail('bad');
+    }
+    // invite, accept, reject के बाद अपना ही page लौटाओ
+    const show = ['accept', 'reject'].includes(action) ? me : user;
+    res.json(await userPage(me, show));
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: 'db' });
+  }
+});
+
+// 💬 Inbox: दो users के बीच private message
+const lastDm = {};
+app.post('/dm', async (req, res) => {
+  try {
+    const { session, id, text, block } = req.body || {};
+    const me = await sessionUser(session);
+    if (!me) return res.status(401).json({ error: 'login' });
+    const inbox = () => list('inbox:' + me);
+    // id के बिना: मेरा पूरा inbox
+    if (!id) {
+      const all = (await inbox()).sort((a, b) => b.at - a.at).slice(0, 50);
+      return res.json({ chats: await Promise.all(all.map(async c => ({ ...await card(c.user), text: c.text, at: c.at, unread: c.unread }))) });
+    }
+    const user = await db('GET', 'uidof:' + String(id).trim());
+    if (!user) return res.status(404).json({ error: 'इस ID का कोई user नहीं मिला' });
+    if (user === me) return res.status(400).json({ error: 'खुद को message नहीं भेज सकते' });
+    const room = 'dm:' + [me, user].sort().join(':'); // सिर्फ़ इन दोनों की बातचीत
+    if (typeof block === 'boolean') await db(block ? 'HSET' : 'HDEL', 'dmblock:' + me, user, ...(block ? ['1'] : []));
+    const blocked = Boolean(await db('HGET', 'dmblock:' + me, user));
+    const clean = String(text || '').trim().slice(0, 500);
+    if (clean) {
+      if (blocked) return res.status(403).json({ error: 'पहले Unblock करें' });
+      if (await db('HGET', 'dmblock:' + user, me)) return res.status(403).json({ error: 'इस user को message नहीं भेज सकते' });
+      if (Date.now() - (lastDm[me] || 0) < 1000) return res.status(429).json({ error: 'थोड़ा रुक कर भेजें' });
+      lastDm[me] = Date.now();
+      const at = Date.now();
+      await db('HSET', room, at + '-' + crypto.randomUUID(), JSON.stringify({ from: me, text: clean, at }));
+      const theirs = JSON.parse(await db('HGET', 'inbox:' + user, me)) || { unread: 0 };
+      await db('HSET', 'inbox:' + user, me, JSON.stringify({ user: me, text: clean, at, unread: theirs.unread + 1 }));
+      await db('HSET', 'inbox:' + me, user, JSON.stringify({ user, text: clean, at, unread: 0 }));
+    }
+    const mine = JSON.parse(await db('HGET', 'inbox:' + me, user));
+    if (mine?.unread) await db('HSET', 'inbox:' + me, user, JSON.stringify({ ...mine, unread: 0 }));
+    const messages = (await list(room)).sort((a, b) => a.at - b.at).slice(-100)
+      .map(m => ({ mine: m.from === me, text: m.text, at: m.at }));
+    res.json({ ...await card(user), blocked, messages });
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: 'db' });
