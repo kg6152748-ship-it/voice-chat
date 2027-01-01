@@ -555,3 +555,77 @@ addEventListener('DOMContentLoaded', () => {
     setTimeout(() => tip.remove(), 2000);
   });
 })();
+
+// खाली seat का menu: On mic, Invite, Lock, Mute
+addEventListener('DOMContentLoaded', () => {
+  let flags = {};
+  const css = document.createElement('style');
+  css.textContent = `
+  .smenu { width: 100%; background: #fff; border-radius: 22px 22px 0 0; }
+  .smenu button { display: block; width: 100%; padding: 18px; border: 0; background: none; color: #222; font-size: 18px; }
+  .smenu button:last-child { border-top: 1px solid #eee; color: #999; }`;
+  document.head.append(css);
+  const menu = items => {
+    document.querySelector('.sheet')?.remove();
+    const s = document.createElement('div');
+    s.className = 'sheet';
+    const card = document.createElement('div');
+    card.className = 'smenu';
+    for (const [label, action] of [...items, ['Cancel', () => {}]]) {
+      const b = document.createElement('button');
+      b.textContent = label;
+      b.onclick = () => { s.remove(); action(); };
+      card.append(b);
+    }
+    s.onclick = e => { if (e.target === s) s.remove(); };
+    s.append(card);
+    document.body.append(s);
+  };
+
+  const draw = drawSeats;
+  drawSeats = () => {
+    draw();
+    [...$('seats').children].forEach((d, n) => {
+      const f = flags[n];
+      if (!f) return;
+      if (f.lock && !seats[n]) d.querySelector('.circle').textContent = '🔒';
+      if (f.mute) d.querySelector('span').textContent += ' 🔇';
+    });
+  };
+  const mic = updateMic;
+  updateMic = () => {
+    mic();
+    const n = Object.keys(seats).find(k => seats[k].id === socket?.id);
+    if (!flags[n]?.mute) return;
+    stream?.getAudioTracks().forEach(t => t.enabled = false);
+    $('mic').textContent = '🔇';
+  };
+
+  $('seats').addEventListener('click', e => {
+    const n = [...$('seats').children].indexOf(e.target.closest('#seats > *'));
+    if (n < 0 || seats[n] || !socket) return;
+    e.stopPropagation();
+    const f = flags[n] || {};
+    const items = [['On mic', () => { micOn = true; socket.emit('seat', n); }]];
+    if (window.isHost) items.push(
+      ['Invite', () => socket.emit('people', list => {
+        const others = list.filter(p => p.id !== socket.id);
+        menu(others.map(p => [p.name, () => socket.emit('invite', { id: p.id, n })]));
+      })],
+      [f.lock ? 'Unlock' : 'Lock', () => socket.emit('seatflag', { n, key: 'lock' })],
+      [f.mute ? 'Unmute' : 'Mute', () => socket.emit('seatflag', { n, key: 'mute' })]);
+    menu(items);
+  }, true);
+
+  const base = wireSettings;
+  wireSettings = sock => {
+    base(sock);
+    sock.on('flags', x => { flags = x; drawSeats(); updateMic(); });
+    sock.on('invited', a => {
+      if (!confirm(`${a.name} ने आपको seat ${a.n + 1} पर बुलाया है। बैठें?`)) return;
+      micOn = true;
+      sock.emit('accept');
+    });
+    sock.on('disconnect', () => { flags = {}; });
+  };
+});
