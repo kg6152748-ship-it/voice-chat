@@ -201,6 +201,11 @@ const TABS = {
   Prank: [['🥚', 'Egg', 5000], ['🫏', 'Donkey', 5000], ['🍳', 'Pan', 5000], ['🌵', 'Cactus', 5000], ['☕', 'Coffee', 5000], ['😠', 'Angry', 5000]],
   Country: [['🇮🇳', 'India', 200000]]
 };
+// रॉकेट के इनाम: Top1, Top2, Top3 (level के हिसाब से गुना)
+const REWARDS = [{ coins: 4000, xp: 60000, vip: true }, { coins: 2000, xp: 30000, vip: true }, { coins: 1000, xp: 10000 }];
+const getPerk = async u => JSON.parse(await db('GET', 'perk:' + u)) || { xp: 0, until: 0 };
+const getLog = async id => JSON.parse(await db('GET', 'rlog:' + id)) || [];
+
 const rocketState = id => {
   const day = new Date(Date.now() + 19800000).toISOString().slice(0, 10); // रात 12 बजे (भारत) reset
   if (rockets[id]?.day !== day) rockets[id] = { day, level: 0, round: 1, n: 0, pts: new Map() };
@@ -261,6 +266,14 @@ io.on('connection', socket => {
     if (target.welcome) socket.emit('chat', { text: target.welcome });
     sendSeats();
     socket.emit('rocket', rocketState(target.id).view);
+    try {
+      if ((await getPerk(user)).until > Date.now()) {
+        socket.data.vip = true; // फ्रेम और entry
+        io.to(channel(target.id)).emit('entry', profile.name);
+      }
+    } catch (e) {
+      console.error(e);
+    }
     toRoom().emit('count', peers.length + 1);
     toRoom().emit('chat', { text: profile.name + ' room में आए' });
   });
@@ -269,7 +282,7 @@ io.on('connection', socket => {
     if (!inRoom() || !Number.isInteger(n) || n < 0 || n >= (cfg[room()]?.mode || 9) || seats()[n]) return;
     if (n === 0 && !socket.data.host) return; // Host seat सिर्फ़ room के मालिक की
     freeSeat();
-    seats()[n] = { id: socket.id, name: socket.data.name, photo: socket.data.photo };
+    seats()[n] = { id: socket.id, name: socket.data.name, photo: socket.data.photo, vip: socket.data.vip };
     sendSeats();
   });
 
@@ -330,18 +343,53 @@ io.on('connection', socket => {
   // gift के coins से रॉकेट भरता और उड़ता है
   const addRocket = coins => {
     const { r, view } = rocketState(room());
-    const me = r.pts.get(socket.data.user) || { name: socket.data.name, coins: 0 };
+    const me = r.pts.get(socket.data.user) || { name: socket.data.name, photo: socket.data.photo, coins: 0 };
     me.coins += coins;
     r.pts.set(socket.data.user, me);
     r.n += coins;
     if (r.n >= view.goal) {
-      toRoom().emit('launch', { level: r.level, top: rocketState(room()).view.top });
+      reward(room(), r.level, r.round, [...r.pts].sort((a, b) => b[1].coins - a[1].coins).slice(0, 3))
+        .catch(console.error);
       r.n = 0;
       r.pts.clear();
       if (++r.level > 4) { r.level = 0; r.round = (r.round % 12) + 1; }
     }
     toRoom().emit('rocket', rocketState(room()).view);
   };
+
+  const reward = async (at, level, round, winners) => {
+    const top = [];
+    for (const [i, [user, p]] of winners.entries()) {
+      const g = REWARDS[i];
+      const coins = g.coins * (level + 1), xp = g.xp * (level + 1);
+      await addCoins(user, coins);
+      const perk = await getPerk(user);
+      perk.xp += xp;
+      if (g.vip) perk.until = Date.now() + 86400000; // 1 दिन
+      await db('SET', 'perk:' + user, JSON.stringify(perk));
+      if (g.vip) {
+        for (const id of io.sockets.adapter.rooms.get(channel(at)) || []) {
+          const s = io.sockets.sockets.get(id);
+          if (s.data.user !== user) continue;
+          s.data.vip = true;
+          for (const seat of Object.values(allSeats[at] || {})) if (seat.id === id) seat.vip = true;
+        }
+      }
+      top.push({ name: p.name, photo: p.photo, coins: p.coins, win: coins, xp, vip: Boolean(g.vip) });
+    }
+    await db('SET', 'rlog:' + at, JSON.stringify([{ at: Date.now(), level, round, top }, ...await getLog(at)].slice(0, 10)));
+    io.to(channel(at)).emit('seats', allSeats[at] || {});
+    io.to(channel(at)).emit('launch', { level, top });
+  };
+
+  socket.on('rinfo', async done => {
+    if (!inRoom() || typeof done !== 'function') return;
+    try {
+      done({ log: await getLog(room()), perk: await getPerk(socket.data.user) });
+    } catch (e) {
+      console.error(e);
+    }
+  });
 
   socket.on('people', done => {
     if (!inRoom() || typeof done !== 'function') return;
