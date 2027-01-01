@@ -79,7 +79,7 @@ async function loadCoins() {
   }
 }
 new MutationObserver(() => { if (!box.hidden) loadCoins(); }).observe(box, { attributes: true, attributeFilter: ['hidden'] });
-for (const [icon, name] of [['🛍️', 'Store'], ['🏅', 'Medal'], ['🛡️', 'Level'], ['👑', 'VIP'], ['⚙️', 'Settings']]) item(icon, name);
+for (const [icon, name] of [['🛍️', 'Store'], ['🏅', 'Medal'], ['🛡️', 'Level'], ['👑', 'VIP'], ['⚙️', 'Settings']]) item(icon, name, name === 'Level' ? openLevel : undefined);
 item('🚪', 'Logout', async () => {
   if (!confirm('Logout करना है?')) return;
   try { await post('/logout', { session }); } catch (e) {}
@@ -96,3 +96,100 @@ new MutationObserver(paint).observe(box, { attributes: true, attributeFilter: ['
 $('save').addEventListener('click', paint);
 paint();
 })();
+
+// 🛡️ Level और Level reward page
+async function openLevel(claim) {
+  let d;
+  try {
+    d = await post('/level', { session, claim: typeof claim === 'number' ? claim : undefined });
+  } catch (e) {
+    return alert('Level नहीं खुला, दोबारा कोशिश करें');
+  }
+  if (!document.getElementById('lvcss')) {
+    const css = document.createElement('style');
+    css.id = 'lvcss';
+    css.textContent = `
+    #lvpage { position: fixed; inset: 0; z-index: 45; display: flex; flex-direction: column; align-items: stretch; background: #0f1420; color: #fff; }
+    #lvpage button { border: 0; border-radius: 30px; background: #ffffff1c; color: #fff; padding: 9px 16px; font-size: 14px; flex: none; }
+    #lvpage button.on { background: linear-gradient(90deg, #ffd369, #ffa928); color: #222; font-weight: bold; }
+    #lvpage .bar { display: flex; gap: 8px; padding: 10px; overflow-x: auto; flex: none; align-items: center; }
+    #lvpage .body { flex: 1; overflow-y: auto; padding: 0 12px 20px; }
+    #lvpage .box { background: #1c2333; border-radius: 16px; padding: 14px; margin-bottom: 10px; }
+    #lvpage .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    #lvpage .gifts { display: flex; gap: 18px; text-align: center; font-size: 13px; }
+    #lvpage .gifts b { display: block; font-size: 32px; }
+    #lvpage .big { font-size: 56px; font-weight: bold; color: #ffd369; text-align: center; }
+    #lvpage .track { height: 10px; margin: 12px 0; border-radius: 10px; overflow: hidden; background: #ffffff1c; }
+    #lvpage .track i { display: block; height: 100%; background: #ffd369; }`;
+    document.head.append(css);
+  }
+  const old = document.getElementById('lvpage');
+  const keep = old ? { tab: old.dataset.tab, from: +old.dataset.from } : { tab: 'level', from: Math.floor(d.level / 10) * 10 };
+  old?.remove();
+
+  const make = (tag, parent, text = '', cls = '') => {
+    const e = document.createElement(tag);
+    e.textContent = text;
+    e.className = cls;
+    parent.append(e);
+    return e;
+  };
+  const num = n => n.toLocaleString('en-IN');
+  // class 'sheet' से phone का Back button इसे बंद करता है
+  const page = make('div', document.body, '', 'sheet');
+  page.id = 'lvpage';
+  const top = make('div', page, '', 'bar');
+  make('button', top, '‹').onclick = () => page.remove();
+  const tabs = [['level', 'Level'], ['reward', 'Level reward']].map(([id, name]) => {
+    const b = make('button', top, name);
+    b.onclick = () => show(id, +page.dataset.from);
+    return [id, b];
+  });
+  const ranges = make('div', page, '', 'bar');
+  const body = make('div', page, '', 'body');
+
+  function show(tab, from) {
+    page.dataset.tab = tab;
+    page.dataset.from = from;
+    for (const [id, b] of tabs) b.className = id === tab ? 'on' : '';
+    ranges.textContent = '';
+    body.textContent = '';
+    ranges.hidden = tab !== 'reward';
+    if (tab === 'level') {
+      const card = make('div', body, '', 'box');
+      make('div', card, 'Lv.' + d.level, 'big');
+      const start = (d.level - 1) ** 2 * 10000, next = d.level ** 2 * 10000;
+      const fill = make('i', make('div', card, '', 'track'));
+      fill.style.width = (d.level >= 200 ? 100 : (d.xp - start) / (next - start) * 100) + '%';
+      make('div', card, d.level >= 200 ? 'सबसे ऊँचा level' : 'XP ' + num(d.xp) + ' / ' + num(next) + ' · Lv.' + (d.level + 1) + ' के लिए ' + num(next - d.xp) + ' XP बाकी');
+      make('div', body, 'XP रॉकेट के Top 1, 2, 3 को मिलता है। Gift भेजकर रॉकेट भरें।', 'box');
+      return;
+    }
+    for (let f = 0; f <= 200; f += 10) {
+      const b = make('button', ranges, f === 200 ? 'LV.200' : `LV.${f || 1}~LV.${f + 9}`, f === from ? 'on' : '');
+      b.onclick = () => show('reward', f);
+      if (f === from) requestAnimationFrame(() => b.scrollIntoView({ inline: 'center', block: 'nearest' }));
+    }
+    for (const r of d.rewards.filter(r => r.level >= from && r.level < from + 10)) {
+      const card = make('div', body, '', 'box');
+      const head = make('div', card, '', 'head');
+      make('span', head, r.level + ' level gifts');
+      if (r.level > d.level) make('small', head, '🔒 Not unlocked');
+      else if (d.claimed.includes(r.level)) make('small', head, '✅ मिल गया');
+      else {
+        const b = make('button', head, 'लें', 'on');
+        b.onclick = () => { b.disabled = true; openLevel(r.level); };
+      }
+      const gifts = make('div', card, '', 'gifts');
+      const gift = (icon, label) => {
+        const g = make('div', gifts);
+        make('b', g, icon);
+        make('span', g, label);
+      };
+      gift('🪙', 'x' + num(r.coins));
+      if (r.days) gift('👑', 'VIP frame + Entry · ' + r.days + ' दिन');
+    }
+    body.scrollTop = 0;
+  }
+  show(keep.tab, keep.from);
+}
