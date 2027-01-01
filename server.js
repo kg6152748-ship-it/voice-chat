@@ -40,6 +40,15 @@ async function db(...cmd) {
 const getProfile = async id => JSON.parse(await db('GET', 'user:' + id));
 const saveProfile = (id, p) => db('SET', 'user:' + id, JSON.stringify(p));
 const getRoom = async id => JSON.parse(await db('HGET', 'rooms', String(id)));
+// हर user का अपना 9 अंकों का ID (room ID 6 अंकों का होता है)
+const userId = async user => {
+  let id = await db('GET', 'uid:' + user);
+  if (id) return String(id);
+  do id = String(crypto.randomInt(100000000, 1000000000)); while (await db('GET', 'uidof:' + id));
+  await db('SET', 'uidof:' + id, user);
+  await db('SET', 'uid:' + user, id);
+  return id;
+};
 const myRoom = async user => {
   const id = await db('GET', 'owner:' + user);
   return id ? getRoom(id) : null;
@@ -108,7 +117,7 @@ app.post('/me', async (req, res) => {
     const user = await sessionUser(session);
     if (!user) return res.status(401).json({ error: 'login' });
     await db('SET', 'session:' + session, user, 'EX', 2592000); // 30 दिन फिर से
-    res.json({ session, ...await getProfile(user), saved: DB_ON });
+    res.json({ session, ...await getProfile(user), uid: await userId(user), saved: DB_ON });
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: 'db' });
@@ -142,7 +151,7 @@ app.post('/login', async (req, res) => {
     }
     const session = crypto.randomUUID();
     await db('SET', 'session:' + session, user.sub, 'EX', 2592000); // 30 दिन
-    res.json({ session, ...profile, saved: DB_ON });
+    res.json({ session, ...profile, uid: await userId(user), saved: DB_ON });
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: 'db' });
@@ -239,6 +248,7 @@ io.on('connection', socket => {
     try {
       user = await sessionUser(data.session);
       profile = user && await getProfile(user);
+      if (profile) profile.uid = await userId(user);
       target = profile && await getRoom(data.room);
     } catch (e) {
       console.error(e);
@@ -259,7 +269,7 @@ io.on('connection', socket => {
       }
     }
     cfg[target.id] = target;
-    socket.data = { user, name: profile.name, photo: profile.photo, room: target.id, host: target.owner === user };
+    socket.data = { user, uid: profile.uid, name: profile.name, photo: profile.photo, room: target.id, host: target.owner === user };
     socket.join(channel(target.id));
     socket.emit('welcome', peers);
     socket.emit('settings', view(target, socket.data.host));
@@ -282,7 +292,7 @@ io.on('connection', socket => {
     if (!inRoom() || !Number.isInteger(n) || n < 0 || n >= (cfg[room()]?.mode || 9) || seats()[n]) return;
     if (n === 0 && !socket.data.host) return; // Host seat सिर्फ़ room के मालिक की
     freeSeat();
-    seats()[n] = { id: socket.id, name: socket.data.name, photo: socket.data.photo, vip: socket.data.vip };
+    seats()[n] = { id: socket.id, uid: socket.data.uid, name: socket.data.name, photo: socket.data.photo, vip: socket.data.vip };
     sendSeats();
   });
 
