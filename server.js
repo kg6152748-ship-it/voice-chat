@@ -236,7 +236,7 @@ const cfg = {}; // हर room की settings
 const tries = {}; // गलत password की गिनती
 const hash = s => crypto.createHash('sha256').update(String(s)).digest('hex');
 const view = (r, owner, admin) => { const host = owner || Boolean(admin); return { host, owner, theme: r.theme || '', music: r.music || '', admins: owner ? (r.admins || []).join(', ') : '', name: r.name, photo: r.photo || '', notice: r.notice || '', welcome: r.welcome || '',
-  banned: host ? r.banned || '' : '', mode: r.mode || 9, locked: Boolean(r.pass) }; };
+  banned: host ? r.banned || '' : '', mode: r.mode || 9, type: r.type || 'Chat', micmode: r.micmode || 'open', chatoff: Boolean(r.chatoff), fxoff: Boolean(r.fxoff), locked: Boolean(r.pass) }; };
 
 // 🚀 रॉकेट (practice coins, सिर्फ़ memory में)
 const rockets = {};
@@ -337,7 +337,7 @@ io.on('connection', socket => {
     if (!inRoom() || !Number.isInteger(n) || n < 0 || n >= (cfg[room()]?.mode || 9) || seats()[n]) return;
     if (n === 0 && !socket.data.host) return; // Host seat सिर्फ़ room के मालिक की
     // seat बदलने के लिए मालिक/admin की permission
-    if (socket.data.sat && !socket.data.host && !socket.data.admin) {
+    if ((socket.data.sat || cfg[room()]?.micmode === 'ask') && !socket.data.host && !socket.data.admin) {
       const bosses = [...(io.sockets.adapter.rooms.get(channel(room())) || [])]
         .filter(id => { const d = io.sockets.sockets.get(id)?.data; return d?.host || d?.admin; });
       if (!bosses.length) return socket.emit('chat', { text: 'Seat बदलने की permission देने वाला कोई room में नहीं है' });
@@ -380,10 +380,15 @@ io.on('connection', socket => {
 
   socket.on('chat', text => {
     if (!inRoom()) return;
+    if (cfg[room()]?.chatoff && !socket.data.host && !socket.data.admin) return socket.emit('chat', { text: 'Chat अभी बंद है' });
     let clean = String(text).slice(0, 300);
     for (const w of (cfg[room()]?.banned || '').split(',').map(x => x.trim()).filter(Boolean))
       clean = clean.replace(new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), '***');
     toRoom().emit('chat', { name: socket.data.name, text: clean });
+  });
+
+  socket.on('clear', () => {
+    if (inRoom() && (socket.data.host || socket.data.admin)) toRoom().emit('clear');
   });
 
   socket.on('settings', async d => {
@@ -396,6 +401,10 @@ io.on('connection', socket => {
       r.notice = cut(d.notice, 100);
       r.welcome = cut(d.welcome, 100);
       r.banned = cut(d.banned, 200);
+      r.type = ['Chat', 'Music', 'Friends', 'Game'].includes(d.type) ? d.type : 'Chat';
+      r.micmode = d.micmode === 'ask' ? 'ask' : 'open';
+      r.chatoff = d.chatoff === true;
+      r.fxoff = d.fxoff === true;
       r.mode = [9, 13, 16, 21].includes(d.mode) ? d.mode : 9;
       if (typeof d.photo === 'string' && d.photo.length < 30000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d.photo)) r.photo = d.photo;
       r.theme = ['night', 'pink', 'green'].includes(d.theme) ? d.theme : '';
