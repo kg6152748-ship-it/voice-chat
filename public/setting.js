@@ -698,3 +698,80 @@ addEventListener('DOMContentLoaded', () => {
     sock.on('disconnect', () => { flags = {}; });
   };
 });
+
+
+// 👑 सिर्फ़ ID 101: YARO Super Admin frame, Official tag, सुनहरा नाम
+addEventListener('DOMContentLoaded', () => {
+  const VIP = '101';
+  const css = document.createElement('style');
+  css.textContent = `
+  .fr101 { --f: 92px; position: relative; flex: none; width: var(--f); height: calc(var(--f) * .92); left: 50%; transform: translateX(-50%); }
+  .fr101 > img.f101 { position: absolute; left: 0; top: calc(var(--f) * -.035); width: var(--f); height: var(--f); max-width: none; border-radius: 0; object-fit: contain; z-index: 2; pointer-events: none; }
+  #seats .fr101 > .circle, #seats[data-m] .seat .fr101 > .circle { position: absolute; left: 27%; top: calc(var(--f) * .23); width: calc(var(--f) * .46); height: calc(var(--f) * .46); margin: 0; border: 0; box-shadow: none !important; }
+  #seats .circle.vip:where(.fr101 > *) { border: 0 !important; }
+  #seats .seat:first-child .fr101 { --f: 130px; }
+  #seats[data-m="16"] .seat:not(:first-child) .fr101, #seats[data-m="21"] .seat:not(:first-child) .fr101 { --f: 76px; }
+  .gold101 { color: #ffd700 !important; opacity: 1 !important; font-weight: bold; text-shadow: 0 0 6px #ff9d00, 0 1px 2px #000; }
+  .off101 { display: inline-block; margin-top: 2px; padding: 1px 7px; border-radius: 10px; font-size: 10px; font-weight: bold; font-style: normal; color: #fff; background: linear-gradient(90deg, #f5a300, #ff6a00); white-space: nowrap; }
+  .card2 .off101 { display: table; margin: 4px auto 6px; }
+  #phead .off101 { display: table; margin-top: 4px; }
+  .card2 .fr101 { --f: 200px; margin: -95px 0 4px; }
+  .card2 .fr101 > .pic { position: absolute; left: 27%; top: calc(var(--f) * .23); width: calc(var(--f) * .46); height: calc(var(--f) * .46); margin: 0; border: 0; line-height: calc(var(--f) * .46); }
+  .card2 h3.gold101, #profile.p101 #phead b { color: #b8860b !important; text-shadow: 0 1px 0 #ffe9a0, 0 0 8px #ffd70088; }
+  #profile .fr101 { --f: 130px; left: 0; transform: none; margin: -40px -14px 0 -12px; }
+  #start #profile .fr101 > #preview { position: absolute; left: 27%; top: calc(var(--f) * .23); width: calc(var(--f) * .46); height: calc(var(--f) * .46); }`;
+  document.head.append(css);
+
+  const tag = () => {
+    const t = document.createElement('i');
+    t.className = 'off101';
+    t.textContent = '✔ Official';
+    return t;
+  };
+  // photo के चारों तरफ़ frame लगाओ
+  const frame = el => {
+    const wrap = document.createElement('div');
+    wrap.className = 'fr101';
+    el.replaceWith(wrap);
+    const img = document.createElement('img');
+    img.className = 'f101';
+    img.src = '/frame101.png';
+    img.alt = '';
+    wrap.append(el, img);
+    return wrap;
+  };
+
+  // seat पर
+  const draw = drawSeats;
+  drawSeats = () => {
+    draw();
+    for (const [n, p] of Object.entries(seats)) {
+      const seat = $('seats').children[n];
+      if (!seat || p.uid !== VIP) continue;
+      frame(seat.querySelector('.circle'));
+      seat.querySelector('span').classList.add('gold101');
+      seat.append(tag());
+    }
+  };
+
+  // seat दबाने पर खुलने वाले profile card में
+  $('seats').addEventListener('click', e => {
+    const p = seats[[...$('seats').children].indexOf(e.target.closest('#seats > *'))];
+    const card = document.querySelector('.sheet .card2');
+    if (p?.uid !== VIP || !card) return;
+    frame(card.querySelector('.pic'));
+    const name = card.querySelector('h3');
+    name.classList.add('gold101');
+    name.after(tag());
+  }, true);
+
+  // Profile page पर
+  const open = enter;
+  enter = p => {
+    open(p);
+    if (p.uid !== VIP || $('profile').classList.contains('p101')) return;
+    $('profile').classList.add('p101');
+    frame($('preview'));
+    $('phead').lastElementChild.append(tag());
+  };
+});
