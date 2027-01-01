@@ -238,6 +238,36 @@ app.post('/wallet', async (req, res) => {
   }
 });
 
+// 🛡️ Level के इनाम: हर level पर coins, हर 20वें level पर VIP (frame + entry)
+const levelCoins = l => l <= 100 ? l * 10000 : l <= 120 ? 1000000 + (l - 100) * 100000 : 3000000 + (l - 120) * 200000;
+const levelDays = l => l === 200 ? 110 : l % 20 ? 0 : 14;
+app.post('/level', async (req, res) => {
+  try {
+    const user = await sessionUser(req.body?.session);
+    if (!user) return res.status(401).json({ error: 'login' });
+    const perk = await getPerk(user);
+    const level = levelOf(perk.xp);
+    const n = req.body.claim;
+    if (n !== undefined) {
+      if (!Number.isInteger(n) || n < 2 || n > level) return res.status(400).json({ error: 'bad' });
+      // HSETNX: एक level का इनाम सिर्फ़ एक बार
+      if (await db('HSETNX', 'lvclaim:' + user, String(n), String(n))) {
+        await addCoins(user, levelCoins(n));
+        if (levelDays(n)) {
+          perk.until = Math.max(Date.now(), perk.until) + levelDays(n) * 86400000;
+          await db('SET', 'perk:' + user, JSON.stringify(perk));
+        }
+      }
+    }
+    const claimed = (await db('HVALS', 'lvclaim:' + user)).map(Number);
+    const rewards = Array.from({ length: 199 }, (_, i) => ({ level: i + 2, coins: levelCoins(i + 2), days: levelDays(i + 2) }));
+    res.json({ xp: perk.xp, level, claimed, rewards });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: 'db' });
+  }
+});
+
 const allSeats = {}; // हर room की अपनी seats
 const seatFlags = {}; // हर room की locked/muted seats
 const cfg = {}; // हर room की settings
@@ -261,7 +291,7 @@ const TABS = {
 const REWARDS = [{ coins: 4000, xp: 60000, vip: true }, { coins: 2000, xp: 30000, vip: true }, { coins: 1000, xp: 10000 }];
 const getPerk = async u => JSON.parse(await db('GET', 'perk:' + u)) || { xp: 0, until: 0 };
 // XP से level: Lv.2 = 10,000 XP, Lv.3 = 40,000, Lv.4 = 90,000 ...
-const levelOf = xp => Math.min(100, Math.floor(Math.sqrt(xp / 10000)) + 1);
+const levelOf = xp => Math.min(200, Math.floor(Math.sqrt(xp / 10000)) + 1);
 const getLog = async id => JSON.parse(await db('GET', 'rlog:' + id)) || [];
 
 const rocketState = id => {
