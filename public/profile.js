@@ -113,6 +113,8 @@ async function openLevel(claim) {
     #lvpage button { border: 0; border-radius: 30px; background: #ffffff1c; color: #fff; padding: 9px 16px; font-size: 14px; flex: none; }
     #lvpage button.on { background: linear-gradient(90deg, #ffd369, #ffa928); color: #222; font-weight: bold; }
     #lvpage .bar { display: flex; gap: 8px; padding: 10px; overflow-x: auto; flex: none; align-items: center; }
+    #lvpage .ranges { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; padding: 0 10px 10px; flex: none; max-height: 74px; overflow-y: auto; }
+    #lvpage .ranges button { padding: 7px 0; font-size: 13px; }
     #lvpage .body { flex: 1; overflow-y: auto; padding: 0 12px 20px; }
     #lvpage .box { background: #1c2333; border-radius: 16px; padding: 14px; margin-bottom: 10px; }
     #lvpage .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
@@ -125,6 +127,7 @@ async function openLevel(claim) {
   }
   const old = document.getElementById('lvpage');
   const keep = old ? { tab: old.dataset.tab, from: +old.dataset.from } : { tab: 'level', from: Math.floor(d.level / 10) * 10 };
+  const y = old?.querySelector('.body').scrollTop;
   old?.remove();
 
   const make = (tag, parent, text = '', cls = '') => {
@@ -145,7 +148,7 @@ async function openLevel(claim) {
     b.onclick = () => show(id, +page.dataset.from);
     return [id, b];
   });
-  const ranges = make('div', page, '', 'bar');
+  const ranges = make('div', page, '', 'ranges');
   const body = make('div', page, '', 'body');
 
   function show(tab, from) {
@@ -166,12 +169,15 @@ async function openLevel(claim) {
       return;
     }
     for (let f = 0; f <= 200; f += 10) {
-      const b = make('button', ranges, f === 200 ? 'LV.200' : `LV.${f || 1}~LV.${f + 9}`, f === from ? 'on' : '');
-      b.onclick = () => show('reward', f);
-      if (f === from) requestAnimationFrame(() => b.scrollIntoView({ inline: 'center', block: 'nearest' }));
+      const b = make('button', ranges, f === 200 ? '200' : `${f || 1}-${f + 9}`, '');
+      b.onclick = () => {
+        for (const x of ranges.children) x.className = x === b ? 'on' : '';
+        document.getElementById('lv' + (f || 2)).scrollIntoView();
+      };
     }
-    for (const r of d.rewards.filter(r => r.level >= from && r.level < from + 10)) {
+    for (const r of d.rewards) {
       const card = make('div', body, '', 'box');
+      card.id = 'lv' + r.level;
       const head = make('div', card, '', 'head');
       make('span', head, r.level + ' level gifts');
       if (r.level > d.level) make('small', head, '🔒 Not unlocked');
@@ -192,4 +198,5 @@ async function openLevel(claim) {
     body.scrollTop = 0;
   }
   show(keep.tab, keep.from);
+  if (y) body.scrollTop = y; // इनाम लेने के बाद list वहीं रहे
 }
