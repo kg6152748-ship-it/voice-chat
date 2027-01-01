@@ -88,7 +88,7 @@ item('🚪', 'Logout', async () => {
 
 const paint = () => {
   title.textContent = $('name').value || 'Guest';
-  sub.textContent = $('myid').textContent;
+  sub.textContent = window.myUid ? 'ID: ' + window.myUid : '';
 };
 new MutationObserver(paint).observe(box, { attributes: true, attributeFilter: ['hidden'] });
 $('save').addEventListener('click', paint);

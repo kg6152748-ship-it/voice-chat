@@ -170,6 +170,7 @@ async function saveProfile() {
 function enter(p) {
   try { localStorage.setItem('session', p.session); } catch (e) {}
   session = p.session;
+  window.myUid = p.uid;
   photo = p.photo || '';
   $('name').value = p.name || '';
   $('preview').src = photo || blank;
@@ -357,7 +358,7 @@ function roomCard(r) {
   title.textContent = r.name;
   cover.append(count, title);
   const owner = document.createElement('span');
-  owner.textContent = r.owner + ' · ID ' + r.id;
+  owner.textContent = r.owner;
   card.append(cover, owner);
   card.onclick = () => enterRoom(r.id);
   return card;
@@ -381,7 +382,7 @@ for (const b of $('cats').children) b.onclick = () => {
 async function loadRooms() {
   try {
     const { mine, rooms } = await post('/rooms', { session });
-    $('myid').textContent = mine ? 'Room ID: ' + mine.id : 'अभी आपका room नहीं बना';
+    $('myid').textContent = mine ? 'आपका room तैयार है' : 'अभी आपका room नहीं बना';
     if (mine) $('roomname').value = mine.name;
     $('create').textContent = mine ? 'Room का नाम Save करें' : 'Room बनाएँ';
     $('enter').hidden = !mine;
