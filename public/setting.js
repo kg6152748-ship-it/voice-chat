@@ -23,6 +23,7 @@ function roomMusic(url) {
 }
 
 function wireSettings(sock) {
+  sock.on('seatask', a => sock.emit('seatok', { id: a.id, ok: confirm(`${a.name} seat ${a.n + 1} पर जाना चाहते हैं। Permission दें?`) }));
   const q = id => document.getElementById(id);
   let now, pass;
   sock.on('settings', s => {
@@ -76,6 +77,7 @@ function openPanel(sock, s) {
   <label>Room password<input id="s_pass" type="password" maxlength="20"></label>
   <label><input id="s_unlock" type="checkbox" style="width:auto"> Lock हटाएँ</label>
   <label>Theme<select id="s_theme" style="width:100%;padding:10px"><option value="">Default</option><option value="night">Night</option><option value="pink">Pink</option><option value="green">Green</option></select></label>
+  <label>Phone से गाना चुनें (10 MB तक)<input id="s_song" type="file" accept="audio/*"></label>
   <label>Music (mp3 का https link)<input id="s_music" maxlength="300"></label>
   <label id="s_adminrow">Administrator (9 अंकों की ID, comma से)<input id="s_admins" inputmode="text" maxlength="110"></label>
   <span>Seat mode</span>
@@ -100,6 +102,15 @@ function openPanel(sock, s) {
     const side = Math.min(pic.width, pic.height);
     c.getContext('2d').drawImage(pic, (pic.width - side) / 2, (pic.height - side) / 2, side, side, 0, 0, 128, 128);
     q('img').src = photo = c.toDataURL('image/jpeg', 0.7);
+  };
+  q('song').onchange = async () => {
+    const f = q('song').files[0];
+    if (!f) return;
+    if (f.size > 10 * 1024 * 1024) return alert('गाना 10 MB से छोटा चुनें');
+    const res = await fetch('/music/' + roomId, { method: 'POST', headers: { 'Content-Type': f.type || 'audio/mpeg', 'x-session': session }, body: f }).catch(() => null);
+    if (!res?.ok) return alert('गाना upload नहीं हुआ');
+    q('music').value = (await res.json()).music;
+    alert('गाना लग गया');
   };
   q('close').onclick = () => box.remove();
   q('save').onclick = () => {
