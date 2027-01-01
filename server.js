@@ -243,6 +243,8 @@ const view = (r, owner, admin) => { const host = owner || Boolean(admin); return
 const rockets = {};
 const GIFTS = [10000, 50000, 100000, 1000000];
 const TABS = {
+  Premium: [['🌅', 'Taj Mahal Love', 299999], ['🚅', 'Love Train', 149999], ['🐘', 'Elephant', 99999], ['🦁', 'Royal Lion', 199999], ['🛸', 'Spaceship', 349999], ['💑', 'ForeverLove', 499999], ['💒', 'A-List Wedding', 999999], ['🌹', 'Love of Red Roses', 199999], ['💍', 'Proposal', 259999], ['🎂', 'Happy Birthday', 399999], ['🗼', 'Eiffel Tower', 300000], ['🏎️', 'Romantic Gift', 229999], ['🏮', 'Taj Love Lane', 159999]],
+  Lovely: [['🧺', 'Fruit Basket', 599], ['🐰', 'Rabbit', 3999], ['🦢', 'Love Swan', 5999], ['📻', 'Music Box', 8999], ['🌷', 'Tulip', 9000], ['🏰', 'Shining Castle', 9999], ['🐬', 'Happy Dolphin', 9999], ['🎤', 'Music Party', 11999], ['🦚', 'Peacock', 12999], ['💞', 'Love Wings', 15999], ['👼', 'Angel', 19999], ['🕯️', 'Romantic Dinner', 39999], ['🐳', 'Sea Whale', 49999], ['💝', 'Ring', 69999]],
   Gift: [['🌹', 'Rose', 1000], ['🍓', 'Strawberry', 5000], ['🥭', 'Mango', 50000], ['👑', 'Crown', 100000], ['🦁', 'Lion', 500000], ['🏰', 'Throne', 1000000]],
   Special: [['❄️', 'Snowball', 500000], ['🚀', 'Spacewalk', 899999], ['🐉', 'Dragon', 2000000], ['🧙', 'Mystic Mage', 5000000]],
   Prank: [['🥚', 'Egg', 5000], ['🫏', 'Donkey', 5000], ['🍳', 'Pan', 5000], ['🌵', 'Cactus', 5000], ['☕', 'Coffee', 5000], ['😠', 'Angry', 5000]],
@@ -251,6 +253,8 @@ const TABS = {
 // रॉकेट के इनाम: Top1, Top2, Top3 (level के हिसाब से गुना)
 const REWARDS = [{ coins: 4000, xp: 60000, vip: true }, { coins: 2000, xp: 30000, vip: true }, { coins: 1000, xp: 10000 }];
 const getPerk = async u => JSON.parse(await db('GET', 'perk:' + u)) || { xp: 0, until: 0 };
+// XP से level: Lv.2 = 10,000 XP, Lv.3 = 40,000, Lv.4 = 90,000 ...
+const levelOf = xp => Math.min(100, Math.floor(Math.sqrt(xp / 10000)) + 1);
 const getLog = async id => JSON.parse(await db('GET', 'rlog:' + id)) || [];
 
 const rocketState = id => {
@@ -324,7 +328,9 @@ io.on('connection', socket => {
     sendSeats();
     socket.emit('rocket', rocketState(target.id).view);
     try {
-      if ((await getPerk(user)).until > Date.now()) {
+      const mine = await getPerk(user);
+      socket.data.level = levelOf(mine.xp);
+      if (mine.until > Date.now()) {
         socket.data.vip = true; // फ्रेम और entry
         io.to(channel(target.id)).emit('entry', profile.name);
       }
@@ -357,7 +363,7 @@ io.on('connection', socket => {
     for (const k in seats()) if (seats()[k].id === who.id) delete seats()[k];
     const d = who.data;
     d.sat = true;
-    seats()[n] = { id: who.id, uid: d.uid, name: d.name, photo: d.photo, vip: d.vip };
+    seats()[n] = { id: who.id, uid: d.uid, name: d.name, photo: d.photo, vip: d.vip, level: d.level };
     sendSeats();
   }
 
@@ -489,7 +495,16 @@ io.on('connection', socket => {
       const coins = g.coins * (level + 1), xp = g.xp * (level + 1);
       await addCoins(user, coins);
       const perk = await getPerk(user);
+      const before = levelOf(perk.xp);
       perk.xp += xp;
+      const now = levelOf(perk.xp);
+      for (const id of io.sockets.adapter.rooms.get(channel(at)) || []) {
+        const s = io.sockets.sockets.get(id);
+        if (s.data.user !== user) continue;
+        s.data.level = now;
+        for (const seat of Object.values(allSeats[at] || {})) if (seat.id === id) seat.level = now;
+      }
+      if (now > before) io.to(channel(at)).emit('levelup', { name: p.name, level: now });
       if (g.vip) perk.until = Date.now() + 86400000; // 1 दिन
       await db('SET', 'perk:' + user, JSON.stringify(perk));
       if (g.vip) {
@@ -609,7 +624,7 @@ io.on('connection', socket => {
       if (have < cost) return socket.emit('chat', { text: 'Wallet में coins कम हैं' });
       await db('SET', 'coins:' + socket.data.user, have - cost);
       socket.emit('wallet', have - cost);
-      toRoom().emit('gifted', { icon: g[0], to: seat ?? 'all' });
+      toRoom().emit('gifted', { icon: g[0], to: seat ?? 'all', label: g[1], price: g[2], qty: d.qty, from: socket.data.name, target: to ? to.name : '' });
       toRoom().emit('chat', { text: `${socket.data.name} ने ${to ? to.name : 'सबको'} ${g[0]} ${g[1]} ×${d.qty} भेजा` });
       addRocket(cost);
     } catch (e) {
