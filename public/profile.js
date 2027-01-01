@@ -59,7 +59,7 @@ const addCoins = item('➕', '10M coins जोड़ें', async () => {
   if (adding || !confirm('Wallet में 1 करोड़ (10M) practice coins जोड़ें?')) return;
   adding = true;
   try {
-    await post('/wallet', { session, delta: 10000000 });
+    await post('/wallet', { session, topup: true });
     await loadCoins();
     alert('10M coins जुड़ गए');
   } catch (e) {
@@ -68,6 +68,8 @@ const addCoins = item('➕', '10M coins जोड़ें', async () => {
   adding = false;
 });
 addCoins.querySelector('em').textContent = '›';
+new MutationObserver(() => { addCoins.style.display = window.isAdmin ? '' : 'none'; }).observe(box, { attributes: true, attributeFilter: ['hidden'] });
+addCoins.style.display = 'none';
 async function loadCoins() {
   try {
     const { coins } = await post('/wallet', { session });

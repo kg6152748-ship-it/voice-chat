@@ -226,6 +226,17 @@ addEventListener('DOMContentLoaded', () => {
     const row = el('div', card, '', 'row');
     items.forEach(([label, action]) => button(row, label, action));
   };
+  const showPeople = () => socket?.emit('people', list => {
+    const items = [];
+    for (const p of list) {
+      if (p.id === socket.id) continue;
+      if (!window.isHost) { items.push([p.name, () => {}]); continue; }
+      items.push(['निकालें: ' + p.name, () => socket.emit('kick', { id: p.id })]);
+      items.push(['Block: ' + p.name, () => confirm(p.name + ' को block करें?') && socket.emit('kick', { id: p.id, block: true })]);
+    }
+    if (window.isHost) items.push(['सब Block हटाएँ', () => socket.emit('kick', { unblock: true })]);
+    menu(items.length ? items : [['अभी और कोई नहीं है', () => {}]]);
+  });
   const game = name => document.querySelector(`[aria-label="${name}"]`)?.click();
 
   const foot = document.querySelector('footer');
@@ -242,6 +253,7 @@ addEventListener('DOMContentLoaded', () => {
   add('🔔', () => alert($('status').title || 'कोई नया notice नहीं'));
   add('▦', () => menu([
     ['⚙️ Settings', () => $('gear').hidden ? alert('Settings सिर्फ़ मालिक के लिए है') : $('gear').click()],
+    ['👥 लोग', () => showPeople()],
     ['🚀 रॉकेट', () => document.getElementById('rfloat').click()],
     ['🧧 Lucky Pocket', () => menu([[10000, '10K'], [50000, '50K'], [500000, '500K'], [1000000, '1M']]
       .map(([n, label]) => ['🧧 ' + label, () => socket?.emit('pocket', n)]))]
@@ -254,6 +266,8 @@ addEventListener('DOMContentLoaded', () => {
   wireSettings = sock => {
     base(sock);
     foot.append($('gopen'));
+    sock.on('settings', s => { window.isHost = s.host; });
+    sock.on('kicked', why => { leaveRoom(why); alert(why); });
   };
 
   // ⏻: छोटा करें या बाहर निकलें
@@ -291,6 +305,10 @@ addEventListener('DOMContentLoaded', () => {
     const row = el('div', card, '', 'row');
     if (p.id === socket.id) button(row, 'Mic छोड़ें', () => { micOn = false; socket.emit('unseat'); });
     if (p.id === socket.id) button(row, 'Mic चालू / बंद', () => $('mic').click());
+    if (window.isHost && p.id !== socket.id) {
+      button(row, 'निकालें', () => socket.emit('kick', { id: p.id }));
+      button(row, 'Block', () => confirm(p.name + ' को block करें?') && socket.emit('kick', { id: p.id, block: true }));
+    }
     button(row, '🎁 Gift', () => {
       wanted = p.id;
       $('gopen').click();
