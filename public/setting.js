@@ -750,7 +750,6 @@ addEventListener('DOMContentLoaded', () => {
       if (!seat || p.uid !== VIP) continue;
       frame(seat.querySelector('.circle'));
       seat.querySelector('span').classList.add('gold101');
-      seat.append(tag());
     }
   };
 
