@@ -395,7 +395,7 @@ io.on('connection', socket => {
   socket.on('gifts', done => typeof done === 'function' && done(TABS));
   let lastBox = 0;
   socket.on('sendgift', async d => {
-    const g = TABS[d?.tab]?.[d.i];
+    const g = Object.hasOwn(TABS, d?.tab) && Number.isInteger(d.i) && TABS[d.tab][d.i];
     if (!inRoom() || !g || ![1, 10, 99].includes(d.qty) || Date.now() - lastBox < 500) return;
     lastBox = Date.now();
     const here = io.sockets.adapter.rooms.get(channel(room()));
