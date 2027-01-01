@@ -151,7 +151,7 @@ app.post('/login', async (req, res) => {
     }
     const session = crypto.randomUUID();
     await db('SET', 'session:' + session, user.sub, 'EX', 2592000); // 30 दिन
-    res.json({ session, ...profile, uid: await userId(user), saved: DB_ON });
+    res.json({ session, ...profile, uid: await userId(user.sub), saved: DB_ON });
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: 'db' });
