@@ -228,6 +228,13 @@ const rocketState = id => {
 // 🧧 Lucky Pocket: 5 लोग लूट सकते हैं, 60 सेकंड बाद बचे coins भेजने वाले को वापस
 const pockets = {};
 let pocketId = 0;
+const SLOTS = 30, LIFE = 120000; // 30 लोग, 2 मिनट
+// पूरे app के लिए चालू bags (database से कुछ नहीं पढ़ता)
+app.post('/pockets', (req, res) => {
+  const have = Array.isArray(req.body?.have) ? req.body.have : [];
+  res.json(Object.entries(pockets).filter(([, p]) => p.list.length < SLOTS).map(([id, p]) =>
+    ({ id: +id, room: p.room, name: p.name, amount: p.amount, photo: have.includes(+id) ? undefined : p.photo })));
+});
 const addCoins = async (user, n) => db('SET', 'coins:' + user, await balance(user) + n);
 
 io.on('connection', socket => {
@@ -417,35 +424,40 @@ io.on('connection', socket => {
       if (have < amount) return socket.emit('chat', { text: 'Wallet में coins कम हैं' });
       await db('SET', 'coins:' + sender, have - amount);
       const id = ++pocketId;
-      pockets[id] = { room: at, left: amount, slots: 5, got: new Set() };
-      io.to(channel(at)).emit('pocket', { id, name, amount });
+      pockets[id] = { room: at, name, photo: socket.data.photo || '', amount, left: amount, list: [], got: new Set() };
+      socket.emit('chat', { text: 'Lucky Bag भेज दिया, पूरे app में पट्टी दिखेगी' });
       setTimeout(async () => {
         const rest = pockets[id].left;
         delete pockets[id];
-        io.to(channel(at)).emit('pocketend', id);
         if (rest) await addCoins(sender, rest).catch(console.error);
-      }, 60000);
+      }, LIFE);
     } catch (e) {
       console.error(e);
     }
   });
 
-  socket.on('grab', async id => {
-    const p = pockets[id];
-    if (!inRoom() || !p || p.room !== room()) return;
+  socket.on('grab', async (id, done) => {
+    const p = Object.hasOwn(pockets, id) && pockets[id];
+    if (typeof done !== 'function') return;
+    if (!inRoom() || !p || p.room !== room()) return done({ error: 'यह bag ख़त्म हो गया' });
     const user = socket.data.user;
-    if (p.got.has(user) || !p.slots) return socket.emit('chat', { text: p.got.has(user) ? 'आप ले चुके हैं' : 'Pocket खाली हो गया' });
+    const view = () => ({ name: p.name, photo: p.photo, amount: p.amount, slots: SLOTS, sum: p.amount - p.left,
+      list: p.list.map(({ user: u, ...x }) => ({ ...x, me: u === user })) });
+    if (p.got.has(user)) return done(view());
+    const slots = SLOTS - p.list.length;
+    if (!slots) return done({ ...view(), error: 'Bag खाली हो गया' });
     // आख़िरी वाले को सारा बचा हुआ, बाक़ी को random हिस्सा
-    const share = p.slots === 1 ? p.left : Math.max(1, Math.floor(Math.random() * (p.left / p.slots) * 2));
+    const share = slots === 1 ? p.left : Math.max(1, Math.floor(Math.random() * (p.left / slots) * 2));
     p.got.add(user);
-    p.slots--;
     p.left -= share;
+    p.list.push({ user, name: socket.data.name, photo: socket.data.photo || '', coins: share, at: Date.now() });
     try {
       await addCoins(user, share);
-      toRoom().emit('chat', { text: `🧧 ${socket.data.name} ने ${share.toLocaleString('en-IN')} coins लूटे` });
-      if (!p.slots) toRoom().emit('pocketend', id);
+      toRoom().emit('chat', { text: `🧧 ${socket.data.name} ने ${p.name} का Lucky Bag लूटा` });
+      done(view());
     } catch (e) {
       console.error(e);
+      done({ error: 'Coins नहीं जुड़े' });
     }
   });
 
