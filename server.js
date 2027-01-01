@@ -65,6 +65,34 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
 app.use(express.static('public'));
+
+// 🎵 phone से चुना गाना (सिर्फ़ memory में, server restart होने पर हट जाता है)
+const tunes = {};
+app.get('/music/:id', (req, res) => {
+  const t = tunes[req.params.id];
+  if (!t) return res.sendStatus(404);
+  res.type(t.type).send(t.buf);
+});
+app.post('/music/:id', express.raw({ type: 'audio/*', limit: '10mb' }), async (req, res) => {
+  try {
+    const id = req.params.id;
+    const user = await sessionUser(req.get('x-session'));
+    const r = user && await getRoom(id);
+    if (!r || !Buffer.isBuffer(req.body) || !(r.owner === user || (r.admins || []).includes(await userId(user)))) return res.sendStatus(403);
+    tunes[id] = { buf: req.body, type: req.get('content-type') };
+    r.music = `/music/${id}?v=${Date.now()}`;
+    await db('HSET', 'rooms', id, JSON.stringify(r));
+    cfg[id] = r;
+    for (const sid of io.sockets.adapter.rooms.get(channel(id)) || []) {
+      const s = io.sockets.sockets.get(sid);
+      s.emit('settings', view(r, s.data.host, s.data.admin));
+    }
+    res.json({ music: r.music });
+  } catch (e) {
+    console.error(e);
+    res.sendStatus(500);
+  }
+});
 app.use(express.json({ limit: '100kb' }));
 
 // सभी rooms की list और अपना room
@@ -308,9 +336,35 @@ io.on('connection', socket => {
   socket.on('seat', n => {
     if (!inRoom() || !Number.isInteger(n) || n < 0 || n >= (cfg[room()]?.mode || 9) || seats()[n]) return;
     if (n === 0 && !socket.data.host) return; // Host seat सिर्फ़ room के मालिक की
-    freeSeat();
-    seats()[n] = { id: socket.id, uid: socket.data.uid, name: socket.data.name, photo: socket.data.photo, vip: socket.data.vip };
+    // seat बदलने के लिए मालिक/admin की permission
+    if (socket.data.sat && !socket.data.host && !socket.data.admin) {
+      const bosses = [...(io.sockets.adapter.rooms.get(channel(room())) || [])]
+        .filter(id => { const d = io.sockets.sockets.get(id)?.data; return d?.host || d?.admin; });
+      if (!bosses.length) return socket.emit('chat', { text: 'Seat बदलने की permission देने वाला कोई room में नहीं है' });
+      socket.data.want = n;
+      for (const id of bosses) io.to(id).emit('seatask', { id: socket.id, name: socket.data.name, n });
+      return socket.emit('chat', { text: 'Permission माँगी गई है' });
+    }
+    takeSeat(socket, n);
+  });
+
+  function takeSeat(who, n) {
+    if (seats()[n]) return;
+    for (const k in seats()) if (seats()[k].id === who.id) delete seats()[k];
+    const d = who.data;
+    d.sat = true;
+    seats()[n] = { id: who.id, uid: d.uid, name: d.name, photo: d.photo, vip: d.vip };
     sendSeats();
+  }
+
+  socket.on('seatok', a => {
+    if (!inRoom() || !(socket.data.host || socket.data.admin) || !a) return;
+    const who = io.sockets.sockets.get(a.id);
+    if (!who?.rooms.has(channel(room())) || !Number.isInteger(who.data.want)) return;
+    const n = who.data.want;
+    delete who.data.want;
+    if (!a.ok) return who.emit('chat', { text: 'Seat बदलने की permission नहीं मिली' });
+    if (n < (cfg[room()]?.mode || 9)) takeSeat(who, n);
   });
 
   socket.on('unseat', () => {
@@ -346,7 +400,7 @@ io.on('connection', socket => {
       if (typeof d.photo === 'string' && d.photo.length < 30000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d.photo)) r.photo = d.photo;
       r.theme = ['night', 'pink', 'green'].includes(d.theme) ? d.theme : '';
       const music = String(d.music || '').trim();
-      r.music = /^https:\/\/\S{1,300}$/.test(music) ? music : '';
+      r.music = /^(https:\/\/\S{1,300}|\/music\/\d+\?v=\d+)$/.test(music) ? music : '';
       // lock और admin सिर्फ़ मालिक बदल सकता है
       if (socket.data.host) {
         if (d.unlock) delete r.pass;
