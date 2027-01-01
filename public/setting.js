@@ -298,24 +298,159 @@ addEventListener('DOMContentLoaded', () => {
   }, true);
 });
 
-// 🧧 Lucky Pocket आने पर खोलने का button
+// 🧧 Lucky Bag: पूरे app में पट्टी, room में Open box, फिर details
 addEventListener('DOMContentLoaded', () => {
-  const list = document.createElement('div');
-  list.style.cssText = 'position:fixed;left:12px;right:12px;top:80px;z-index:25;display:grid;gap:8px';
-  document.body.append(list);
+  const css = document.createElement('style');
+  css.textContent = `
+  #bags { position: fixed; left: 8px; right: 8px; top: 74px; z-index: 50; display: grid; gap: 6px; }
+  #bags button { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border: 2px solid #ffc97a; border-radius: 40px; color: #fff; text-align: left; background: linear-gradient(90deg, #a3122f, #ff5a6e); }
+  #bags span { flex: 1; min-width: 0; font-size: 13px; } #bags b { display: block; color: #ffe27a; font-size: 15px; }
+  #bags em { font-style: normal; font-weight: bold; padding: 8px 18px; border-radius: 30px; color: #b3122f; background: linear-gradient(#ffe9b0, #ffc34d); }
+  .lava { width: 44px; height: 44px; flex: none; border-radius: 50%; border: 2px solid #ffd369; background: #ff8a3d center/cover; display: flex; align-items: center; justify-content: center; color: #fff; }
+  .lbag { position: fixed; inset: 0; z-index: 55; display: flex; align-items: center; justify-content: center; background: #000a; }
+  .lcard { width: 78%; max-width: 320px; text-align: center; color: #fff; border-radius: 22px; padding: 26px 16px 14px; background: linear-gradient(#ff8a70, #ff3d66); border: 2px solid #ffd9a0; box-shadow: 0 0 40px #ffb34d; animation: lpop .35s cubic-bezier(.2,1.6,.4,1); }
+  .lcard .lava { width: 74px; height: 74px; margin: 0 auto 10px; font-size: 30px; } .lcard h3 { color: #ffe27a; margin: 6px; }
+  .lcard .open { width: 70%; margin: 34px 0 12px; padding: 14px; border: 0; border-radius: 40px; font-size: 22px; font-weight: bold; color: #d0123c; background: linear-gradient(#fff0c4, #ffc34d); }
+  .lcard .more, .ltop button { border: 0; background: none; color: #ffe; }
+  .lpage { position: absolute; inset: 0; overflow: auto; background: #fff; color: #222; text-align: center; }
+  .ltop { height: 110px; text-align: left; padding: 12px; background: linear-gradient(#ff5a6e, #ff8a80); border-radius: 0 0 50% 50% / 0 0 45px 45px; }
+  .ltop button { font-size: 28px; }
+  .lpage .lava { margin: -24px auto 8px; } .lbig { font-size: 52px; font-weight: bold; color: #c8871a; margin: 10px; }
+  .lrow { display: flex; align-items: center; gap: 12px; padding: 10px 16px; text-align: left; border-top: 1px solid #eee; }
+  .lrow .lava { margin: 0; } .lrow span { flex: 1; } .lrow small { display: block; color: #999; }
+  @keyframes lpop { from { transform: scale(.3); } }
+  .lcard { position: relative; }
+  .lcard .flap { position: absolute; left: -2px; right: -2px; top: -2px; height: 45%; z-index: 0; border-radius: 22px 22px 50% 50%; background: linear-gradient(#ffb08a, #ff6a70); border-bottom: 4px solid #ffd369; transform-origin: top; }
+  .lcard > :not(.flap):not(.coin) { position: relative; z-index: 1; }
+  .coin { position: absolute; left: 50%; top: 45%; z-index: 2; font-size: 30px; font-style: normal; pointer-events: none; animation: lfloat 2s ease-in-out infinite alternate; }
+  .lcard.opening { animation: lshake .45s; }
+  .lcard.opening .flap { animation: lflap .6s .45s forwards; }
+  .lcard.opening .open { animation: lspin .5s linear infinite; }
+  .lcard.opening .coin { animation: lburst 1.1s .5s ease-out forwards; }
+  @keyframes lfloat { to { translate: 0 -14px; } }
+  @keyframes lshake { 20%, 60% { rotate: -7deg; } 40%, 80% { rotate: 7deg; } }
+  @keyframes lflap { to { transform: rotateX(160deg); } }
+  @keyframes lspin { to { rotate: y 360deg; } }
+  @keyframes lburst { to { transform: translate(var(--x), var(--y)) scale(1.8) rotate(360deg); opacity: 0; } }`;
+  document.head.append(css);
+  const el = (tag, parent, text = '', cls = '') => {
+    const e = document.createElement(tag);
+    e.textContent = text;
+    e.className = cls;
+    parent.append(e);
+    return e;
+  };
+  const ava = (parent, name, photo) => {
+    const a = el('div', parent, photo ? '' : (name || '?')[0], 'lava');
+    if (photo) a.style.backgroundImage = `url("${photo}")`;
+    return a;
+  };
+  const strip = el('div', document.body);
+  strip.id = 'bags';
+  const photos = {}, done = new Set(), shown = new Set();
+  let wanted = null, joined = false, live = [];
+
+  const close = () => document.querySelector('.lbag')?.remove();
+  const modal = () => { close(); return el('div', document.body, '', 'sheet lbag'); };
+
+  function details(d, id) {
+    const page = el('div', modal(), '', 'lpage');
+    const top = el('div', page, '', 'ltop');
+    el('button', top, '‹').onclick = close;
+    ava(page, d.name, d.photo);
+    el('div', page, 'Lucky Bag from ' + d.name);
+    const mine = d.list.find(x => x.me);
+    el('div', page, mine ? mine.coins.toLocaleString('en-IN') + ' 🪙' : d.error || '', 'lbig');
+    el('small', page, `${d.list.length}/${d.slots} को मिला, कुल ${d.sum.toLocaleString('en-IN')}/${d.amount.toLocaleString('en-IN')} coins`);
+    for (const x of d.list) {
+      const row = el('div', page, '', 'lrow');
+      ava(row, x.name, x.photo);
+      const who = el('span', row, x.name);
+      el('small', who, new Date(x.at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }));
+      el('b', row, x.coins.toLocaleString('en-IN') + ' 🪙');
+    }
+  }
+
+  function box(bag) {
+    shown.add(bag.id);
+    const card = el('div', modal(), '', 'lcard');
+    el('div', card, '', 'flap');
+    // चारों तरफ़ तैरते सिक्के, जो खुलने पर उछलते हैं
+    for (let i = 0; i < 14; i++) {
+      const c = el('i', card, i % 3 ? '🪙' : '✨', 'coin');
+      const a = i / 14 * Math.PI * 2;
+      c.style.marginLeft = Math.cos(a) * 140 - 15 + 'px';
+      c.style.marginTop = Math.sin(a) * 150 + 'px';
+      c.style.animationDelay = i * .12 + 's';
+      c.style.setProperty('--x', Math.cos(a) * 120 + 'px');
+      c.style.setProperty('--y', Math.sin(a) * 200 - 80 + 'px');
+    }
+    ava(card, bag.name, photos[bag.id]);
+    el('h3', card, bag.name);
+    el('div', card, 'sent you a lucky bag');
+    const grab = e => {
+      e.target.disabled = true;
+      card.classList.add('opening');
+      card.querySelectorAll('.coin').forEach(c => { c.style.animationDelay = ''; });
+      const started = Date.now();
+      socket?.emit('grab', bag.id, d => setTimeout(() => {
+        done.add(bag.id);
+        draw();
+        if (!card.isConnected) return;
+        if (d.list) return details(d, bag.id);
+        close();
+        alert(d.error);
+      }, Math.max(0, 1600 - (Date.now() - started))));
+    };
+    el('button', card, 'Open', 'open').onclick = grab;
+    el('button', card, 'बाद में', 'more').onclick = close;
+  }
+
+  // पट्टी दबाने पर उस room में जाओ
+  function go(bag) {
+    if (socket && joined && roomId === bag.room) return box(bag);
+    wanted = bag;
+    if (socket) leaveRoom();
+    enterRoom(bag.room);
+  }
+
+  function draw() {
+    strip.textContent = '';
+    for (const bag of live.filter(b => !done.has(b.id)).slice(-2)) {
+      const b = el('button', strip);
+      ava(b, bag.name, photos[bag.id]);
+      const t = el('span', b);
+      el('b', t, bag.name);
+      el('span', t, `🧧 sent you a lucky bag · ${bag.amount.toLocaleString('en-IN')}`);
+      el('em', b, 'open');
+      b.onclick = () => go(bag);
+    }
+  }
+
+  async function poll() {
+    if (session && !document.hidden) {
+      try {
+        live = await post('/pockets', { have: Object.keys(photos).map(Number) });
+        for (const b of live) if (b.photo !== undefined) photos[b.id] = b.photo;
+        draw();
+        // इसी room का नया bag हो, तो box अपने-आप
+        const here = live.find(b => joined && b.room === roomId && !shown.has(b.id));
+        if (here && !document.querySelector('.lbag')) box(here);
+      } catch (e) {}
+    }
+    setTimeout(poll, 4000);
+  }
+  poll();
+
   const base = wireSettings;
   wireSettings = sock => {
     base(sock);
-    sock.on('pocket', ({ id, name, amount }) => {
-      const b = document.createElement('button');
-      b.dataset.id = id;
-      b.textContent = `🧧 ${name} का ${amount.toLocaleString('en-IN')} वाला Lucky Pocket · खोलें`;
-      b.style.cssText = 'padding:14px;border:2px solid #ffd369;border-radius:30px;background:#d92b3a;color:#fff;font-size:15px';
-      b.onclick = () => { b.remove(); sock.emit('grab', id); };
-      list.append(b);
+    sock.on('settings', () => {
+      joined = true;
+      if (wanted?.room === roomId) box(wanted);
+      wanted = null;
     });
-    sock.on('pocketend', id => list.querySelector(`[data-id="${id}"]`)?.remove());
-    sock.on('disconnect', () => list.replaceChildren());
+    sock.on('disconnect', () => { joined = false; });
   };
 });
 
