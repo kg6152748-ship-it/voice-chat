@@ -43,12 +43,19 @@ const getRoom = async id => JSON.parse(await db('HGET', 'rooms', String(id)));
 // हर user का अपना 9 अंकों का ID (room ID 6 अंकों का होता है)
 const userId = async user => {
   let id = await db('GET', 'uid:' + user);
+  // खास ID: सिर्फ़ इसी एक user को 101
+  if (String(id) === '323536488') {
+    id = '101';
+    await db('SET', 'uidof:' + id, user);
+    await db('SET', 'uid:' + user, id);
+  }
   if (id) return String(id);
   do id = String(crypto.randomInt(100000000, 1000000000)); while (await db('GET', 'uidof:' + id));
   await db('SET', 'uidof:' + id, user);
   await db('SET', 'uid:' + user, id);
   return id;
 };
+const isRoomAdmin = (list, uid) => (list || []).includes(uid) || (uid === '101' && (list || []).includes('323536488'));
 // Render के Environment में ADMIN_EMAIL = मालिक का Gmail
 const isAdmin = async user => Boolean(process.env.ADMIN_EMAIL) &&
   String(await db('GET', 'email:' + user)) === process.env.ADMIN_EMAIL.trim().toLowerCase();
@@ -78,7 +85,7 @@ app.post('/music/:id', express.raw({ type: 'audio/*', limit: '10mb' }), async (r
     const id = req.params.id;
     const user = await sessionUser(req.get('x-session'));
     const r = user && await getRoom(id);
-    if (!r || !Buffer.isBuffer(req.body) || !(r.owner === user || (r.admins || []).includes(await userId(user)))) return res.sendStatus(403);
+    if (!r || !Buffer.isBuffer(req.body) || !(r.owner === user || isRoomAdmin(r.admins, await userId(user)))) return res.sendStatus(403);
     tunes[id] = { buf: req.body, type: req.get('content-type') };
     r.music = `/music/${id}?v=${Date.now()}`;
     await db('HSET', 'rooms', id, JSON.stringify(r));
@@ -319,7 +326,7 @@ io.on('connection', socket => {
     }
     if (target.blocked?.includes(user)) return socket.emit('kicked', 'इस room के मालिक ने आपको block किया है');
     cfg[target.id] = target;
-    socket.data = { user, uid: profile.uid, name: profile.name, photo: profile.photo, room: target.id, host: target.owner === user, admin: (target.admins || []).includes(profile.uid) };
+    socket.data = { user, uid: profile.uid, name: profile.name, photo: profile.photo, room: target.id, host: target.owner === user, admin: isRoomAdmin(target.admins, profile.uid) };
     socket.join(channel(target.id));
     socket.emit('welcome', peers);
     socket.emit('flags', seatFlags[target.id] || {});
@@ -447,7 +454,7 @@ io.on('connection', socket => {
       if (socket.data.host) {
         if (d.unlock) delete r.pass;
         else if (d.pass) r.pass = hash(cut(d.pass, 20));
-        r.admins = (String(d.admins || '').match(/\b\d{9}\b/g) || []).slice(0, 10);
+        r.admins = (String(d.admins || '').match(/\b(\d{9}|101)\b/g) || []).slice(0, 10);
       }
       await db('HSET', 'rooms', id, JSON.stringify(r));
       cfg[id] = r;
@@ -455,7 +462,7 @@ io.on('connection', socket => {
       sendSeats();
       for (const sid of io.sockets.adapter.rooms.get(channel(id)) || []) {
         const s = io.sockets.sockets.get(sid);
-        s.data.admin = (r.admins || []).includes(s.data.uid);
+        s.data.admin = isRoomAdmin(r.admins, s.data.uid);
         s.emit('settings', view(r, s.data.host, s.data.admin));
       }
       socket.emit('chat', { text: 'Settings save हो गईं' });
