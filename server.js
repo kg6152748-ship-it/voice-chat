@@ -232,6 +232,7 @@ app.post('/wallet', async (req, res) => {
 });
 
 const allSeats = {}; // हर room की अपनी seats
+const seatFlags = {}; // हर room की locked/muted seats
 const cfg = {}; // हर room की settings
 const tries = {}; // गलत password की गिनती
 const hash = s => crypto.createHash('sha256').update(String(s)).digest('hex');
@@ -317,6 +318,7 @@ io.on('connection', socket => {
     socket.data = { user, uid: profile.uid, name: profile.name, photo: profile.photo, room: target.id, host: target.owner === user, admin: (target.admins || []).includes(profile.uid) };
     socket.join(channel(target.id));
     socket.emit('welcome', peers);
+    socket.emit('flags', seatFlags[target.id] || {});
     socket.emit('settings', view(target, socket.data.host, socket.data.admin));
     if (target.welcome) socket.emit('chat', { text: target.welcome });
     sendSeats();
@@ -336,6 +338,8 @@ io.on('connection', socket => {
   socket.on('seat', n => {
     if (!inRoom() || !Number.isInteger(n) || n < 0 || n >= (cfg[room()]?.mode || 9) || seats()[n]) return;
     if (n === 0 && !socket.data.host) return; // Host seat सिर्फ़ room के मालिक की
+    if (seatFlags[room()]?.[n]?.lock && !socket.data.host && !socket.data.admin)
+      return socket.emit('chat', { text: 'यह seat lock है' });
     // seat बदलने के लिए मालिक/admin की permission
     if ((socket.data.sat || cfg[room()]?.micmode === 'ask') && !socket.data.host && !socket.data.admin) {
       const bosses = [...(io.sockets.adapter.rooms.get(channel(room())) || [])]
@@ -365,6 +369,29 @@ io.on('connection', socket => {
     delete who.data.want;
     if (!a.ok) return who.emit('chat', { text: 'Seat बदलने की permission नहीं मिली' });
     if (n < (cfg[room()]?.mode || 9)) takeSeat(who, n);
+  });
+
+  socket.on('seatflag', a => {
+    if (!inRoom() || !(socket.data.host || socket.data.admin) || !a) return;
+    if (!Number.isInteger(a.n) || a.n < 0 || a.n > 20 || !['lock', 'mute'].includes(a.key)) return;
+    const all = seatFlags[room()] ||= {};
+    const f = all[a.n] ||= {};
+    f[a.key] = !f[a.key];
+    toRoom().emit('flags', all);
+  });
+
+  socket.on('invite', a => {
+    if (!inRoom() || !(socket.data.host || socket.data.admin) || !a) return;
+    const who = io.sockets.sockets.get(a.id);
+    if (!who?.rooms.has(channel(room())) || !Number.isInteger(a.n) || a.n < 1 || a.n >= (cfg[room()]?.mode || 9)) return;
+    who.data.invite = { room: room(), n: a.n };
+    who.emit('invited', { name: socket.data.name, n: a.n });
+  });
+
+  socket.on('accept', () => {
+    const i = inRoom() && socket.data.invite;
+    delete socket.data.invite;
+    if (i && i.room === room() && i.n < (cfg[room()]?.mode || 9)) takeSeat(socket, i.n);
   });
 
   socket.on('unseat', () => {
