@@ -245,6 +245,9 @@ async function openUser(id, action, type) {
     #upage .person .ava { width: 46px; height: 46px; margin: 0; font-size: 20px; line-height: 40px; }
     #upage .person span { flex: 1; min-width: 0; overflow: hidden; }
     #upage .person small { display: block; color: #8a8fa8; }
+    #upage .actions { position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; gap: 20px; padding: 12px 16px calc(14px + env(safe-area-inset-bottom)); background: #fff; box-shadow: 0 -4px 16px #0001; }
+    #upage .actions button { flex: 1; max-width: 200px; font-size: 17px; font-weight: bold; padding: 13px; border: 2px solid #00d9d0; }
+    #upage .actions button.fol { background: #fff; color: #00bdb5; }
     #upage input, #upage select { min-width: 0; padding: 10px; border: 1px solid #d5daf0; border-radius: 14px; font-size: 15px; }
     #upage input { flex: 1; }
     `;
@@ -296,9 +299,10 @@ async function openUser(id, action, type) {
     s.append(label);
   }
   if (!d.mine) {
-    const line = make('div', page, '', 'line');
+    page.style.paddingBottom = '90px';
+    const line = make('div', page, '', 'actions');
+    make('button', line, d.isFollowing ? '✓ Following' : '＋ Follow', 'fol').onclick = () => openUser(d.uid, d.isFollowing ? 'unfollow' : 'follow');
     make('button', line, '💬 Chat').onclick = () => openChat(d.uid);
-    make('button', line, d.isFollowing ? '✓ Following' : '＋ Follow', d.isFollowing ? 'grey' : '').onclick = () => openUser(d.uid, d.isFollowing ? 'unfollow' : 'follow');
   }
 
   if (d.invites.length) {
