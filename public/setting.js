@@ -260,7 +260,7 @@ addEventListener('DOMContentLoaded', () => {
   const back = el('button', document.body, '🎙️');
   back.id = 'back';
   back.hidden = true;
-  const restore = () => { back.hidden = true; $('start').hidden = true; };
+  const restore = () => { back.hidden = true; if (socket) $('start').hidden = true; };
   back.onclick = restore;
   $('leave').textContent = '⏻';
   const exit = () => { if (socket) leaveRoom(); };
