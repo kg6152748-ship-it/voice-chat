@@ -31,7 +31,8 @@ function wireSettings(sock) {
     seatMode = s.mode;
     document.body.style.background = THEMES[s.theme] || '';
     roomMusic(s.music);
-    document.querySelector('header b').textContent = s.name;
+    document.querySelector('header b').textContent = s.name + ' · ' + s.type;
+    document.body.classList.toggle('fxoff', s.fxoff);
     q('chat').dataset.room = s.name;
     drawSeats();
     q('gear').hidden = !s.host;
@@ -39,6 +40,7 @@ function wireSettings(sock) {
     q('status').title = s.notice;
     if (s.notice) addMessage({ text: '📢 ' + s.notice });
   });
+  sock.on('clear', () => q('chat').replaceChildren());
   sock.on('needpass', () => {
     pass = prompt(pass ? 'गलत password, दोबारा लिखें' : 'Room का password लिखें');
     if (!pass) return leaveRoom('Room पर lock है');
@@ -61,6 +63,8 @@ function openPanel(sock, s) {
   box.innerHTML = `<style>
     #setbox { position: fixed; left: 0; right: 0; bottom: 0; max-height: 75%; overflow-y: auto; z-index: 50;
       background: #fff; color: #222; border-radius: 20px 20px 0 0; padding: 16px; display: grid; gap: 8px; }
+    #setbox select { width: 100%; padding: 10px; }
+    #setbox input[type=checkbox] { width: auto; }
     #setbox input { width: 100%; box-sizing: border-box; padding: 10px; border: 0; border-radius: 20px; background: #eef0f5; color: #222; }
     #setbox button { padding: 12px; border: 0; border-radius: 12px; background: #eef0f5; color: #222; }
     #setbox button.on, #setbox #s_save { background: #00d9d0; color: #fff; }
@@ -74,6 +78,11 @@ function openPanel(sock, s) {
   <label>Room Notice<input id="s_notice" maxlength="100"></label>
   <label>Welcome Message<input id="s_welcome" maxlength="100"></label>
   <label>गंदे शब्द (comma से अलग करें)<input id="s_banned" maxlength="200"></label>
+  <label>Room Type<select id="s_type"><option>Chat</option><option>Music</option><option>Friends</option><option>Game</option></select></label>
+  <label>Mic mode<select id="s_micmode"><option value="open">Open (कोई भी बैठे)</option><option value="ask">Permission से</option></select></label>
+  <label><input id="s_chatoff" type="checkbox"> Public chat बंद करें</label>
+  <label><input id="s_fxoff" type="checkbox"> Gift effect बंद करें</label>
+  <button id="s_clear">🧹 Clear screen</button>
   <label>Room password<input id="s_pass" type="password" maxlength="20"></label>
   <label><input id="s_unlock" type="checkbox" style="width:auto"> Lock हटाएँ</label>
   <label>Theme<select id="s_theme" style="width:100%;padding:10px"><option value="">Default</option><option value="night">Night</option><option value="pink">Pink</option><option value="green">Green</option></select></label>
@@ -85,7 +94,9 @@ function openPanel(sock, s) {
   <button id="s_save">Save</button><button id="s_close">बंद करें</button>`;
   document.body.append(box);
   const q = id => box.querySelector('#s_' + id);
-  for (const k of ['name', 'notice', 'welcome', 'banned', 'theme', 'music', 'admins']) q(k).value = s[k];
+  for (const k of ['name', 'notice', 'welcome', 'banned', 'theme', 'music', 'admins', 'type', 'micmode']) q(k).value = s[k];
+  for (const k of ['chatoff', 'fxoff']) q(k).checked = s[k];
+  q('clear').onclick = () => { sock.emit('clear'); box.remove(); };
   q('pass').placeholder = s.locked ? 'Lock चालू है, बदलने के लिए नया लिखें' : 'खाली = कोई lock नहीं';
   if (!s.owner) for (const e of [q('adminrow'), q('pass').parentElement, q('unlock').parentElement]) e.hidden = true;
   if (s.photo) q('img').src = s.photo;
@@ -116,7 +127,8 @@ function openPanel(sock, s) {
   q('save').onclick = () => {
     sock.emit('settings', { name: q('name').value, notice: q('notice').value, welcome: q('welcome').value,
       banned: q('banned').value, pass: q('pass').value, unlock: q('unlock').checked, mode, photo,
-      theme: q('theme').value, music: q('music').value, admins: q('admins').value });
+      theme: q('theme').value, music: q('music').value, admins: q('admins').value,
+      type: q('type').value, micmode: q('micmode').value, chatoff: q('chatoff').checked, fxoff: q('fxoff').checked });
     box.remove();
   };
 }
@@ -135,6 +147,7 @@ let wanted = null; // profile card से चुना user
   #gbox .grid b { display: block; font-size: 34px; }
   #gbox button.on { border-color: #00d9d0; background: #1d3a50; }
   #gbox #gsend { background: #00d9d0; margin-left: auto; }
+  .fxoff .gfly { display: none; }
   .gfly { position: fixed; z-index: 60; font-size: 96px; pointer-events: none; transform: translate(-50%, -50%); }`;
   document.head.append(css);
   const short = n => n >= 1e6 ? +(n / 1e6).toFixed(2) + 'M' : n >= 1e3 ? +(n / 1e3).toFixed(1) + 'K' : n;
