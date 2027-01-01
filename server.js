@@ -207,8 +207,8 @@ const allSeats = {}; // हर room की अपनी seats
 const cfg = {}; // हर room की settings
 const tries = {}; // गलत password की गिनती
 const hash = s => crypto.createHash('sha256').update(String(s)).digest('hex');
-const view = (r, host) => ({ host, name: r.name, photo: r.photo || '', notice: r.notice || '', welcome: r.welcome || '',
-  banned: host ? r.banned || '' : '', mode: r.mode || 9, locked: Boolean(r.pass) });
+const view = (r, owner, admin) => { const host = owner || Boolean(admin); return { host, owner, theme: r.theme || '', music: r.music || '', admins: owner ? (r.admins || []).join(', ') : '', name: r.name, photo: r.photo || '', notice: r.notice || '', welcome: r.welcome || '',
+  banned: host ? r.banned || '' : '', mode: r.mode || 9, locked: Boolean(r.pass) }; };
 
 // 🚀 रॉकेट (practice coins, सिर्फ़ memory में)
 const rockets = {};
@@ -286,10 +286,10 @@ io.on('connection', socket => {
     }
     if (target.blocked?.includes(user)) return socket.emit('kicked', 'इस room के मालिक ने आपको block किया है');
     cfg[target.id] = target;
-    socket.data = { user, uid: profile.uid, name: profile.name, photo: profile.photo, room: target.id, host: target.owner === user };
+    socket.data = { user, uid: profile.uid, name: profile.name, photo: profile.photo, room: target.id, host: target.owner === user, admin: (target.admins || []).includes(profile.uid) };
     socket.join(channel(target.id));
     socket.emit('welcome', peers);
-    socket.emit('settings', view(target, socket.data.host));
+    socket.emit('settings', view(target, socket.data.host, socket.data.admin));
     if (target.welcome) socket.emit('chat', { text: target.welcome });
     sendSeats();
     socket.emit('rocket', rocketState(target.id).view);
@@ -333,7 +333,7 @@ io.on('connection', socket => {
   });
 
   socket.on('settings', async d => {
-    if (!inRoom() || !socket.data.host || !d) return;
+    if (!inRoom() || !(socket.data.host || socket.data.admin) || !d) return;
     try {
       const id = room();
       const r = await getRoom(id);
@@ -344,15 +344,23 @@ io.on('connection', socket => {
       r.banned = cut(d.banned, 200);
       r.mode = [9, 13, 16, 21].includes(d.mode) ? d.mode : 9;
       if (typeof d.photo === 'string' && d.photo.length < 30000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d.photo)) r.photo = d.photo;
-      if (d.unlock) delete r.pass;
-      else if (d.pass) r.pass = hash(cut(d.pass, 20));
+      r.theme = ['night', 'pink', 'green'].includes(d.theme) ? d.theme : '';
+      const music = String(d.music || '').trim();
+      r.music = /^https:\/\/\S{1,300}$/.test(music) ? music : '';
+      // lock और admin सिर्फ़ मालिक बदल सकता है
+      if (socket.data.host) {
+        if (d.unlock) delete r.pass;
+        else if (d.pass) r.pass = hash(cut(d.pass, 20));
+        r.admins = (String(d.admins || '').match(/\b\d{9}\b/g) || []).slice(0, 10);
+      }
       await db('HSET', 'rooms', id, JSON.stringify(r));
       cfg[id] = r;
       for (const n in seats()) if (n >= r.mode) delete seats()[n];
       sendSeats();
       for (const sid of io.sockets.adapter.rooms.get(channel(id)) || []) {
         const s = io.sockets.sockets.get(sid);
-        s.emit('settings', view(r, s.data.host));
+        s.data.admin = (r.admins || []).includes(s.data.uid);
+        s.emit('settings', view(r, s.data.host, s.data.admin));
       }
       socket.emit('chat', { text: 'Settings save हो गईं' });
     } catch (e) {
