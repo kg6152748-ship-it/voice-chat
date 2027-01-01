@@ -242,7 +242,7 @@ addEventListener('DOMContentLoaded', () => {
   add('🔔', () => alert($('status').title || 'कोई नया notice नहीं'));
   add('▦', () => menu([
     ['⚙️ Settings', () => $('gear').hidden ? alert('Settings सिर्फ़ मालिक के लिए है') : $('gear').click()],
-    ['🚀 रॉकेट', () => $('rocketBtn').click()],
+    ['🚀 रॉकेट', () => document.getElementById('rfloat').click()],
     ['🧧 Lucky Pocket', () => menu([[10000, '10K'], [50000, '50K'], [500000, '500K'], [1000000, '1M']]
       .map(([n, label]) => ['🧧 ' + label, () => socket?.emit('pocket', n)]))]
   ]));
