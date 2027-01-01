@@ -147,7 +147,17 @@ let wanted = null; // profile card से चुना user
   #gbox .grid b { display: block; font-size: 34px; }
   #gbox button.on { border-color: #00d9d0; background: #1d3a50; }
   #gbox #gsend { background: #00d9d0; margin-left: auto; }
-  .fxoff .gfly { display: none; }
+  .fxoff .gfly, .fxoff .gshow { display: none; }
+  .gshow { position: fixed; inset: 0; z-index: 59; pointer-events: none; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: #fff; background: radial-gradient(circle, #7b2cbfcc, #10072bcc 70%); animation: gfade 3.5s forwards; }
+  .gshow b { font-size: 130px; animation: gpop 1s cubic-bezier(.2,1.6,.4,1), gswing 1.2s 1s ease-in-out infinite alternate; }
+  .gshow span { font-size: 20px; font-weight: bold; padding: 0 16px; text-shadow: 0 2px 6px #000; }
+  .gshow i { position: absolute; bottom: -40px; font-size: 28px; font-style: normal; animation: grise 2.6s linear forwards; }
+  .lvup b { font-size: 80px; }
+  .lvtag { display: block; font-size: 10px; color: #ffd369; font-weight: bold; }
+  @keyframes gfade { 0%, 100% { opacity: 0; } 10%, 85% { opacity: 1; } }
+  @keyframes gpop { from { transform: scale(0) rotate(-40deg); } }
+  @keyframes gswing { to { transform: translateY(-18px) scale(1.08); } }
+  @keyframes grise { to { transform: translateY(-110vh) rotate(360deg); } }
   .gfly { position: fixed; z-index: 60; font-size: 96px; pointer-events: none; transform: translate(-50%, -50%); }`;
   document.head.append(css);
   const short = n => n >= 1e6 ? +(n / 1e6).toFixed(2) + 'M' : n >= 1e3 ? +(n / 1e3).toFixed(1) + 'K' : n;
@@ -220,7 +230,49 @@ let wanted = null; // profile card से चुना user
       showTab(Object.keys(tabs)[0]);
     });
 
-    sock.on('gifted', ({ icon, to }) => {
+    // आवाज़: छोटी धुन + बोलकर बताना
+    let ac;
+    const sound = text => {
+      if (document.querySelector('.fxoff')) return;
+      try {
+        ac ||= new (window.AudioContext || window.webkitAudioContext)();
+        ac.resume();
+        [523, 659, 784, 1047].forEach((f, i) => {
+          const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + i * 0.12;
+          o.frequency.value = f;
+          g.gain.setValueAtTime(0.2, t);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+          o.connect(g).connect(ac.destination);
+          o.start(t);
+          o.stop(t + 0.4);
+        });
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = 'hi-IN';
+        speechSynthesis.speak(u);
+      } catch (e) {}
+    };
+    const banner = (icon, text, cls, extra) => {
+      if (document.querySelector('.fxoff')) return;
+      const s = make('div', document.body, '', 'gshow ' + cls);
+      make('b', s, icon);
+      make('span', s, text);
+      for (let i = 0; i < 24; i++) {
+        const p = make('i', s, extra[i % extra.length]);
+        p.style.left = Math.random() * 95 + '%';
+        p.style.animationDelay = Math.random() * 1.2 + 's';
+      }
+      setTimeout(() => s.remove(), 3600);
+    };
+    sock.on('levelup', ({ name, level }) => {
+      banner('🏅', name + ' अब Level ' + level + ' पर!', 'lvup', ['⭐', '✨', '🎉']);
+      sound('बधाई हो ' + name + ', आप लेवल ' + level + ' पर पहुँच गए');
+    });
+
+    sock.on('gifted', ({ icon, to, label, price, qty, from, target }) => {
+      if (label) {
+        if (price * qty >= 5000) banner(icon, from + ' ने ' + (target || 'सबको') + ' ' + label + ' ×' + qty + ' भेजा', '', [icon, '✨', '💖']);
+        sound(from + ' ने ' + (target || 'सबको') + ' ' + label + ' भेजा');
+      }
       const e = make('div', document.body, icon, 'gfly');
       const r = to === 'all' ? null : $('seats').children[to]?.getBoundingClientRect();
       const end = { left: r ? r.left + r.width / 2 + 'px' : '50%', top: r ? r.top + r.height / 2 + 'px' : '35%' };
@@ -356,7 +408,7 @@ addEventListener('DOMContentLoaded', () => {
     if (!p.photo) pic.textContent = (p.name || '?')[0];
     if (p.photo) pic.style.backgroundImage = `url("${p.photo}")`;
     el('h3', card, p.name);
-    el('small', card, (n ? 'Seat ' + n : 'Host') + (p.uid ? ' · ID: ' + p.uid : ''));
+    el('small', card, (n ? 'Seat ' + n : 'Host') + (p.uid ? ' · ID: ' + p.uid : '') + (p.level ? ' · Lv.' + p.level : ''));
     const row = el('div', card, '', 'row');
     if (p.id === socket.id) button(row, 'Mic छोड़ें', () => { micOn = false; socket.emit('unseat'); });
     if (p.id === socket.id) button(row, 'Mic चालू / बंद', () => $('mic').click());
@@ -369,6 +421,22 @@ addEventListener('DOMContentLoaded', () => {
       $('gopen').click();
     });
   }, true);
+});
+
+// 🏅 seat पर level
+addEventListener('DOMContentLoaded', () => {
+  const old = drawSeats;
+  drawSeats = () => {
+    old();
+    for (const [n, p] of Object.entries(seats)) {
+      const seat = $('seats').children[n];
+      if (!seat || !p.level) continue;
+      const tag = document.createElement('small');
+      tag.className = 'lvtag';
+      tag.textContent = 'Lv.' + p.level;
+      seat.append(tag);
+    }
+  };
 });
 
 // 🧧 Lucky Bag: पूरे app में पट्टी, room में Open box, फिर details
