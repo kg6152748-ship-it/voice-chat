@@ -1,12 +1,35 @@
 // Room Setting panel (सिर्फ़ room के मालिक के लिए)
 let seatMode = 9;
 
+// Theme और Music
+const THEMES = { night: 'linear-gradient(#000,#1b1b3a)', pink: 'linear-gradient(#3a0a2e,#c0397b)', green: 'linear-gradient(#04231a,#138a66)' };
+let song, songBtn;
+function roomMusic(url) {
+  if (song?.dataset.url === url) return;
+  song?.pause(); songBtn?.remove(); song = songBtn = null;
+  if (!url) return;
+  song = new Audio(url);
+  song.dataset.url = url;
+  song.loop = true;
+  song.volume = 0.3;
+  songBtn = document.createElement('button');
+  songBtn.style.cssText = 'position:fixed;right:12px;bottom:90px;z-index:5;width:52px;height:52px;border:0;border-radius:50%;font-size:24px';
+  const show = () => songBtn.textContent = song.paused ? '🔇' : '🎵';
+  song.onplay = song.onpause = show;
+  songBtn.onclick = () => song.paused ? song.play().catch(show) : song.pause();
+  show();
+  document.body.append(songBtn);
+  song.play().catch(show);
+}
+
 function wireSettings(sock) {
   const q = id => document.getElementById(id);
   let now, pass;
   sock.on('settings', s => {
     now = s;
     seatMode = s.mode;
+    document.body.style.background = THEMES[s.theme] || '';
+    roomMusic(s.music);
     document.querySelector('header b').textContent = s.name;
     q('chat').dataset.room = s.name;
     drawSeats();
@@ -22,6 +45,8 @@ function wireSettings(sock) {
   });
   sock.on('disconnect', () => {
     seatMode = 9;
+    document.body.style.background = '';
+    roomMusic('');
     document.querySelector('header b').textContent = 'Yaro Pro';
     q('gear').hidden = true;
     q('setbox')?.remove();
@@ -50,13 +75,17 @@ function openPanel(sock, s) {
   <label>गंदे शब्द (comma से अलग करें)<input id="s_banned" maxlength="200"></label>
   <label>Room password<input id="s_pass" type="password" maxlength="20"></label>
   <label><input id="s_unlock" type="checkbox" style="width:auto"> Lock हटाएँ</label>
+  <label>Theme<select id="s_theme" style="width:100%;padding:10px"><option value="">Default</option><option value="night">Night</option><option value="pink">Pink</option><option value="green">Green</option></select></label>
+  <label>Music (mp3 का https link)<input id="s_music" maxlength="300"></label>
+  <label id="s_adminrow">Administrator (9 अंकों की ID, comma से)<input id="s_admins" inputmode="text" maxlength="110"></label>
   <span>Seat mode</span>
   ${[9, 13, 16, 21].map(m => `<button data-m="${m}"><b>${m} लोग</b><br>👑<span class="dots" style="grid-template-columns:repeat(${m > 13 ? 5 : 4},14px)">${'<i></i>'.repeat(m - 1)}</span></button>`).join('')}
   <button id="s_save">Save</button><button id="s_close">बंद करें</button>`;
   document.body.append(box);
   const q = id => box.querySelector('#s_' + id);
-  for (const k of ['name', 'notice', 'welcome', 'banned']) q(k).value = s[k];
+  for (const k of ['name', 'notice', 'welcome', 'banned', 'theme', 'music', 'admins']) q(k).value = s[k];
   q('pass').placeholder = s.locked ? 'Lock चालू है, बदलने के लिए नया लिखें' : 'खाली = कोई lock नहीं';
+  if (!s.owner) for (const e of [q('adminrow'), q('pass').parentElement, q('unlock').parentElement]) e.hidden = true;
   if (s.photo) q('img').src = s.photo;
   let mode = s.mode, photo;
   const modes = box.querySelectorAll('[data-m]');
@@ -75,7 +104,8 @@ function openPanel(sock, s) {
   q('close').onclick = () => box.remove();
   q('save').onclick = () => {
     sock.emit('settings', { name: q('name').value, notice: q('notice').value, welcome: q('welcome').value,
-      banned: q('banned').value, pass: q('pass').value, unlock: q('unlock').checked, mode, photo });
+      banned: q('banned').value, pass: q('pass').value, unlock: q('unlock').checked, mode, photo,
+      theme: q('theme').value, music: q('music').value, admins: q('admins').value });
     box.remove();
   };
 }
