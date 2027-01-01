@@ -238,7 +238,7 @@ let wanted = null; // profile card से चुना user
 addEventListener('DOMContentLoaded', () => {
   const css = document.createElement('style');
   css.textContent = `
-  button[aria-label="Animal Greedy"], button[aria-label="Dragon Vault"] { display: none; }
+  button[aria-label="Animal Greedy"], button[aria-label="Dragon Vault"], button[aria-label="Greedy Pro"] { display: none; }
   footer { display: flex; align-items: center; gap: 4px; padding-left: 8px; padding-right: 8px; }
   footer #text { flex: 1 1 80px; width: 80px; min-width: 0; padding: 10px; }
   footer button, footer #gopen { position: static; flex: none; width: 38px; height: 38px; padding: 0; border-radius: 50%; font-size: 18px; }
@@ -314,6 +314,7 @@ addEventListener('DOMContentLoaded', () => {
   ]));
   add('🎮', () => menu([
     ['🎰 Animal Greedy', () => game('Animal Greedy')],
+    ['🍕 Greedy Pro', () => game('Greedy Pro')],
     ['🐉 Dragon Vault', () => game('Dragon Vault')]
   ]));
   const base = wireSettings;

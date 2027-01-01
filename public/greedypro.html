@@ -1,0 +1,1668 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Greedy Pro</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            'cosmic-bg': '#170B3B',
+            'cosmic-deep': '#10072B',
+            'cosmic-panel': '#26145C',
+            'cosmic-card': '#321B73',
+            'cosmic-border': '#6C4CE0',
+            'cosmic-ring': '#9D7BFF',
+            'violet-deep': '#3B0764',
+            'violet-hub': '#4C1D95',
+            'violet-tray': '#3B1787',
+            'violet-strip': '#2E1065',
+            'lavender-glow': '#E9D5FF',
+            'bubble-top': '#4A3194',
+            'bubble-arc': '#1D4ED8',
+            'bubble-arc-active': '#F59E0B',
+            'gold': '#FFD23F',
+            'gold-deep': '#D97706',
+            'on-gold': '#251500',
+            'lavender-muted': '#D2BDF5',
+            'on-cosmic': '#FFFFFF',
+            'chip-pink': '#BE185D',
+            'chip-red': '#DC2626',
+            'chip-teal': '#0F766E',
+            'chip-blue': '#2563EB',
+            'chip-green': '#166534',
+            'chip-purple': '#7C3AED',
+            'chip-orange': '#C2410C',
+            'chip-slate': '#334155',
+            'success': '#4ADE80'
+          },
+          fontFamily: {
+            display: ['Poppins', 'sans-serif'],
+            headline: ['Poppins', 'sans-serif'],
+            title: ['Poppins', 'sans-serif'],
+            body: ['Poppins', 'Noto Sans Devanagari', 'sans-serif'],
+            label: ['Poppins', 'sans-serif']
+          },
+          fontSize: {
+            'display-lg-mobile': ['28px', { lineHeight: '32px', fontWeight: '800' }],
+            'headline-md': ['20px', { lineHeight: '24px', fontWeight: '800' }],
+            'title-md': ['16px', { lineHeight: '20px', fontWeight: '700' }],
+            'body-md': ['14px', { lineHeight: '18px', fontWeight: '500' }],
+            'body-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+            'label-lg': ['15px', { lineHeight: '18px', fontWeight: '700' }],
+            'label-md': ['13px', { lineHeight: '16px', fontWeight: '700' }],
+            'label-sm': ['12px', { lineHeight: '14px', fontWeight: '700' }]
+          },
+          spacing: {
+            'gutter-xs': '4px',
+            'gutter-sm': '8px',
+            'gutter-md': '12px',
+            'gutter-lg': '16px',
+            'page-margin': '12px'
+          },
+          borderRadius: {
+            sm: '8px',
+            DEFAULT: '12px',
+            md: '16px',
+            lg: '20px',
+            full: '9999px'
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@500;600;700&amp;family=Poppins:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .cosmic-backdrop {
+      background:
+        radial-gradient(1.5px 1.5px at 14% 8%, rgba(255,255,255,0.75) 50%, transparent 100%),
+        radial-gradient(1.5px 1.5px at 82% 11%, rgba(255,255,255,0.65) 50%, transparent 100%),
+        radial-gradient(1px 1px at 36% 14%, rgba(255,255,255,0.55) 50%, transparent 100%),
+        radial-gradient(1px 1px at 68% 6%, rgba(255,255,255,0.6) 50%, transparent 100%),
+        radial-gradient(circle at 50% 42%, rgba(168, 85, 247, 0.45) 0%, rgba(76, 29, 149, 0.2) 48%, transparent 74%),
+        linear-gradient(180deg, #0D092E 0%, #2E1065 36%, #5B21B6 66%, #3B1787 100%);
+    }
+    .arena-frame {
+      background:
+        radial-gradient(circle at 50% 48%, rgba(192, 132, 252, 0.28) 0%, rgba(88, 28, 135, 0.12) 55%, rgba(23, 11, 59, 0.45) 100%),
+        linear-gradient(180deg, rgba(17, 12, 58, 0.72) 0%, rgba(91, 33, 182, 0.55) 68%, rgba(126, 34, 206, 0.65) 100%);
+      box-shadow: inset 0 0 18px rgba(216, 180, 254, 0.35), 0 0 20px rgba(139, 92, 246, 0.38);
+    }
+    .glossy-btn {
+      background: linear-gradient(180deg, #A78BFA 0%, #6D28D9 100%);
+      box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.55), 0 2px 6px rgba(10, 4, 30, 0.45);
+    }
+    .bubble-pod {
+      background: radial-gradient(circle at 30% 22%, rgba(255, 255, 255, 0.76) 0%, rgba(216, 180, 254, 0.38) 46%, rgba(76, 29, 149, 0.72) 100%);
+      box-shadow: inset 0 2px 8px rgba(255, 255, 255, 0.75), 0 6px 14px rgba(10, 4, 30, 0.5);
+    }
+    .bubble-pod-active {
+      box-shadow: inset 0 2px 8px rgba(255, 255, 255, 0.75), 0 0 20px rgba(255, 210, 63, 0.9);
+    }
+    .result-strip {
+      background: linear-gradient(90deg, #10072B 0%, #26145C 50%, #10072B 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 210, 63, 0.35), 0 4px 12px rgba(10, 4, 30, 0.45);
+    }
+    .chip-ring {
+      border-style: dashed;
+    }
+    .records-shell {
+      background: linear-gradient(180deg, #C4B5FD 0%, #A78BFA 100%);
+      box-shadow: 0 10px 30px rgba(10, 4, 30, 0.65);
+    }
+    .records-banner {
+      background: linear-gradient(180deg, #FBBF24 0%, #F59E0B 100%);
+      box-shadow: 0 4px 10px rgba(10, 4, 30, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.6);
+    }
+    .record-card {
+      background: linear-gradient(180deg, #5B21B6 0%, #4C1D95 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 4px 12px rgba(10, 4, 30, 0.35);
+    }
+  </style>
+</head>
+<body class="cosmic-backdrop text-on-cosmic font-body antialiased selection:bg-gold selection:text-on-gold">
+  <main class="min-h-[1024px] w-full max-w-md mx-auto px-page-margin py-gutter-sm flex flex-col justify-start gap-gutter-sm" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Top Action Bar & Jackpot Banner -->
+    <header class="w-full flex flex-col gap-gutter-xs">
+      <div class="w-full flex items-center justify-between gap-gutter-xs">
+        <!-- Upper Left: Profile, Game History & Sound -->
+        <div class="flex items-center gap-gutter-xs">
+          <button type="button" id="profile-btn" aria-label="User Profile" class="glossy-btn inline-flex items-center justify-center w-8 h-8 rounded-full border border-cosmic-ring/70 text-on-cosmic active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">person</span>
+          </button>
+          <a href="../game-history/GameHistory.html" id="history-btn" aria-label="Game History" class="glossy-btn inline-flex items-center justify-center w-8 h-8 rounded-full border border-cosmic-ring/70 text-on-cosmic active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">history</span>
+          </a>
+          <button type="button" id="sound-btn" aria-label="Toggle Sound" class="glossy-btn inline-flex items-center justify-center w-8 h-8 rounded-full border border-cosmic-ring/70 text-on-cosmic active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold">
+            <span id="sound-icon" class="material-symbols-outlined text-title-md" aria-hidden="true">volume_off</span>
+          </button>
+        </div>
+
+        <!-- Center: JACKPOT Title -->
+        <div class="flex flex-col items-center">
+          <span data-design-text-token="headline-md" class="font-display text-headline-md tracking-wide text-gold leading-none drop-shadow-[0_2px_4px_rgba(0,0,0,0.65)]">JACKPOT</span>
+        </div>
+
+        <!-- Upper Right: Help, Settings & Close -->
+        <div class="flex items-center gap-gutter-xs">
+          <button type="button" id="help-btn" aria-label="How to Play" class="glossy-btn inline-flex items-center justify-center w-8 h-8 rounded-full border border-cosmic-ring/70 text-on-cosmic active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">help</span>
+          </button>
+          <button type="button" id="settings-btn" aria-label="Settings" class="glossy-btn inline-flex items-center justify-center w-8 h-8 rounded-full border border-cosmic-ring/70 text-on-cosmic active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">settings</span>
+          </button>
+          <button type="button" id="close-btn" aria-label="Reset Round" class="glossy-btn inline-flex items-center justify-center w-8 h-8 rounded-full border border-cosmic-ring/70 text-on-cosmic active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Second Row: RANK + Jackpot Counter + Fortune Tree Badge -->
+      <div class="w-full flex items-center justify-between gap-gutter-xs">
+        <!-- Rank Pill + Top 3 Mini Avatars -->
+        <button type="button" id="rank-btn" aria-label="Leaderboard Rank" class="flex items-center gap-gutter-xs bg-violet-deep/90 border border-cosmic-ring/70 rounded-full px-gutter-sm py-gutter-xs shrink-0 transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M6 4H18V9C18 12.3 15.3 15 12 15C8.7 15 6 12.3 6 9V4Z" fill="#FFD23F"></path>
+            <path d="M4 5H6V9H4C3 9 2.5 8 2.5 7C2.5 6 3 5 4 5Z" fill="#F59E0B"></path>
+            <path d="M18 5H20C21 5 21.5 6 21.5 7C21.5 8 21 9 20 9H18V5Z" fill="#F59E0B"></path>
+            <rect x="10" y="15" width="4" height="3" fill="#F59E0B"></rect>
+            <rect x="7" y="18" width="10" height="3" rx="1" fill="#FFD23F"></rect>
+          </svg>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-gold">RANK</span>
+          <span class="flex items-center -space-x-1.5" aria-hidden="true">
+            <span class="w-4 h-4 rounded-full bg-gold text-on-gold border border-cosmic-deep font-label text-label-sm leading-none flex items-center justify-center">1</span>
+            <span class="w-4 h-4 rounded-full bg-lavender-muted text-cosmic-deep border border-cosmic-deep font-label text-label-sm leading-none flex items-center justify-center">2</span>
+            <span class="w-4 h-4 rounded-full bg-gold-deep text-on-cosmic border border-cosmic-deep font-label text-label-sm leading-none flex items-center justify-center">3</span>
+          </span>
+        </button>
+
+        <!-- Jackpot Amount Pill with Flanking Gold Coin Stacks -->
+        <div class="flex-1 flex items-center justify-between bg-violet-deep border-2 border-gold rounded-full px-gutter-sm py-gutter-xs shadow-[0_0_14px_rgba(255,210,63,0.4)]">
+          <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <ellipse cx="9" cy="17" rx="6" ry="2.5" fill="#D97706"></ellipse>
+            <ellipse cx="9" cy="14" rx="6" ry="2.5" fill="#FFD23F"></ellipse>
+            <ellipse cx="15" cy="16" rx="5" ry="2.2" fill="#B45309"></ellipse>
+            <ellipse cx="15" cy="13" rx="5" ry="2.2" fill="#FACC15"></ellipse>
+            <ellipse cx="12" cy="10" rx="5" ry="2.2" fill="#FEF08A"></ellipse>
+          </svg>
+          <span id="jackpot-display" data-design-text-token="headline-md" class="font-display text-headline-md text-gold tabular-nums leading-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.7)]">46,650,362</span>
+          <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <ellipse cx="15" cy="17" rx="6" ry="2.5" fill="#D97706"></ellipse>
+            <ellipse cx="15" cy="14" rx="6" ry="2.5" fill="#FFD23F"></ellipse>
+            <ellipse cx="9" cy="16" rx="5" ry="2.2" fill="#B45309"></ellipse>
+            <ellipse cx="9" cy="13" rx="5" ry="2.2" fill="#FACC15"></ellipse>
+            <ellipse cx="12" cy="10" rx="5" ry="2.2" fill="#FEF08A"></ellipse>
+          </svg>
+        </div>
+      </div>
+    </header>
+
+    <!-- Ferris-Wheel Circular Arena -->
+    <section aria-label="Greedy Pro Wheel Arena" class="arena-frame relative w-full aspect-square max-h-[372px] mx-auto rounded-lg border border-cosmic-ring/60 overflow-hidden">
+      <!-- Ferris-Wheel Spokes & Support Stand SVG -->
+      <svg class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 360 360" fill="none" aria-hidden="true">
+        <!-- Support Pedestal (soft fill, no wireframe stroke) -->
+        <path d="M154 205L134 352H226L206 205H154Z" fill="#6366F1" fill-opacity="0.55"></path>
+        <!-- Subtle Wheel Ring & Spokes -->
+        <circle cx="180" cy="176" r="118" stroke="#E9D5FF" stroke-width="2" stroke-opacity="0.32"></circle>
+        <line x1="180" y1="176" x2="180" y2="56" stroke="#E9D5FF" stroke-width="3" stroke-opacity="0.45"></line>
+        <line x1="180" y1="176" x2="265" y2="91" stroke="#E9D5FF" stroke-width="3" stroke-opacity="0.45"></line>
+        <line x1="180" y1="176" x2="300" y2="176" stroke="#E9D5FF" stroke-width="3" stroke-opacity="0.45"></line>
+        <line x1="180" y1="176" x2="265" y2="261" stroke="#E9D5FF" stroke-width="3" stroke-opacity="0.45"></line>
+        <line x1="180" y1="176" x2="180" y2="296" stroke="#E9D5FF" stroke-width="3" stroke-opacity="0.45"></line>
+        <line x1="180" y1="176" x2="95" y2="261" stroke="#E9D5FF" stroke-width="3" stroke-opacity="0.45"></line>
+        <line x1="180" y1="176" x2="60" y2="176" stroke="#E9D5FF" stroke-width="3" stroke-opacity="0.45"></line>
+        <line x1="180" y1="176" x2="95" y2="91" stroke="#E9D5FF" stroke-width="3" stroke-opacity="0.45"></line>
+      </svg>
+
+      <!-- Center Hub: Chef Mascot + Greedy Pro + Timer -->
+      <button type="button" id="timer-trigger" aria-label="Tap to spin now" class="absolute left-1/2 top-[49%] -translate-x-1/2 -translate-y-1/2 z-20 w-[116px] h-[116px] rounded-full bg-violet-hub border-[3px] border-lavender-glow shadow-[0_0_18px_rgba(216,180,254,0.75)] flex flex-col items-center justify-end pb-0 overflow-hidden transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold">
+        <!-- Chef SVG -->
+        <svg class="w-16 h-14 -mb-1 shrink-0" viewBox="0 0 80 64" fill="none" aria-hidden="true">
+          <path d="M22 24C16 24 14 14 22 11C25 5 35 4 40 8C45 4 55 5 58 11C66 14 64 24 58 24H22Z" fill="#FFFFFF"></path>
+          <rect x="24" y="21" width="32" height="5" rx="2" fill="#E2E8F0"></rect>
+          <circle cx="40" cy="36" r="12" fill="#FDBA74"></circle>
+          <path d="M29 38C31 44 35 47 40 47C45 47 49 44 51 38C47 41 33 41 29 38Z" fill="#F8FAFC"></path>
+          <circle cx="35.5" cy="34" r="1.6" fill="#1E293B"></circle>
+          <circle cx="44.5" cy="34" r="1.6" fill="#1E293B"></circle>
+          <path d="M25 58C25 50 32 46 40 46C48 46 55 50 55 58H25Z" fill="#EC4899"></path>
+          <path d="M35 46L40 53L45 46" fill="#FFFFFF"></path>
+        </svg>
+        <div class="w-full bg-violet-deep/95 py-gutter-xs flex flex-col items-center border-t border-gold/70">
+          <span data-design-text-token="label-md" class="font-display text-label-md text-gold leading-none">Greedy Pro</span>
+          <span id="timer-label" data-design-text-token="label-sm" class="mt-0.5 px-2 rounded-full bg-gold/90 text-on-gold font-label text-label-sm leading-tight">Lottery Time</span>
+          <span id="timer-value" data-design-text-token="title-md" class="font-display text-title-md text-on-cosmic tabular-nums leading-none">18s</span>
+        </div>
+      </button>
+
+      <!-- 8 Circular Bubble Food Pods -->
+      <!-- 0: Tomato (12 o'clock, x5, Veg) -->
+      <button type="button" data-tile-index="0" style="left: 50%; top: 15%;" class="bubble-pod overflow-visible -translate-x-1/2 -translate-y-1/2 absolute z-10 w-[84px] h-[84px] rounded-full border-2 border-cosmic-ring/80 transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold">
+        <span data-tile-bet class="hidden absolute -top-2.5 left-1/2 -translate-x-1/2 z-20 px-1.5 py-0.5 rounded-full bg-gold text-on-gold font-label text-label-sm tabular-nums leading-none whitespace-nowrap shadow">Select0</span>
+        <span class="w-full h-full rounded-full overflow-hidden flex flex-col items-center justify-between pt-gutter-xs pb-0 relative">
+          <span data-chip-stack class="hidden absolute bottom-4 inset-x-0 flex items-center justify-center -space-x-2 pointer-events-none opacity-90" aria-hidden="true">
+            <span class="w-5 h-5 rounded-full bg-chip-red border border-dashed border-on-cosmic/80"></span>
+            <span class="w-5 h-5 rounded-full bg-chip-green border border-dashed border-on-cosmic/80"></span>
+          </span>
+          <svg class="relative z-10 w-11 h-11 shrink-0 brightness-110" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+            <circle cx="20" cy="22" r="11" fill="#EF4444"></circle>
+            <ellipse cx="16" cy="18" rx="3" ry="1.8" transform="rotate(-30 16 18)" fill="#FCA5A5"></ellipse>
+            <path d="M20 11C18 8 15 9 14 11C17 11 18 12 20 13C22 12 23 11 26 11C25 9 22 8 20 11Z" fill="#22C55E"></path>
+            <path d="M20 7V12" stroke="#16A34A" stroke-width="2" stroke-linecap="round"></path>
+          </svg>
+          <span data-arc class="relative z-10 w-full bg-bubble-arc text-on-cosmic font-label text-label-sm text-center py-0.5 leading-none">x5</span>
+        </span>
+      </button>
+
+      <!-- 1: Lettuce/Cabbage (1:30, x5, Veg) -->
+      <button type="button" data-tile-index="1" style="left: 77%; top: 26%;" class="bubble-pod overflow-visible -translate-x-1/2 -translate-y-1/2 absolute z-10 w-[84px] h-[84px] rounded-full border-2 border-cosmic-ring/80 transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold">
+        <span data-tile-bet class="hidden absolute -top-2.5 left-1/2 -translate-x-1/2 z-20 px-1.5 py-0.5 rounded-full bg-gold text-on-gold font-label text-label-sm tabular-nums leading-none whitespace-nowrap shadow">Select0</span>
+        <span class="w-full h-full rounded-full overflow-hidden flex flex-col items-center justify-between pt-gutter-xs pb-0 relative">
+          <span data-chip-stack class="hidden absolute bottom-4 inset-x-0 flex items-center justify-center -space-x-2 pointer-events-none opacity-90" aria-hidden="true">
+            <span class="w-5 h-5 rounded-full bg-chip-red border border-dashed border-on-cosmic/80"></span>
+            <span class="w-5 h-5 rounded-full bg-chip-green border border-dashed border-on-cosmic/80"></span>
+          </span>
+          <svg class="relative z-10 w-11 h-11 shrink-0 brightness-110" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+            <circle cx="20" cy="21" r="11" fill="#22C55E"></circle>
+            <path d="M13 18C16 13 24 13 27 18C25 24 15 24 13 18Z" fill="#4ADE80"></path>
+            <path d="M15 23C18 19 22 19 25 23" stroke="#DCFCE7" stroke-width="1.6" stroke-linecap="round"></path>
+          </svg>
+          <span data-arc class="relative z-10 w-full bg-bubble-arc text-on-cosmic font-label text-label-sm text-center py-0.5 leading-none">x5</span>
+        </span>
+      </button>
+
+      <!-- 2: Corn (3 o'clock, x5, Veg) -->
+      <button type="button" data-tile-index="2" style="left: 86%; top: 51%;" class="bubble-pod overflow-visible -translate-x-1/2 -translate-y-1/2 absolute z-10 w-[84px] h-[84px] rounded-full border-2 border-cosmic-ring/80 transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold">
+        <span data-tile-bet class="hidden absolute -top-2.5 left-1/2 -translate-x-1/2 z-20 px-1.5 py-0.5 rounded-full bg-gold text-on-gold font-label text-label-sm tabular-nums leading-none whitespace-nowrap shadow">Select0</span>
+        <span class="w-full h-full rounded-full overflow-hidden flex flex-col items-center justify-between pt-gutter-xs pb-0 relative">
+          <span data-chip-stack class="hidden absolute bottom-4 inset-x-0 flex items-center justify-center -space-x-2 pointer-events-none opacity-90" aria-hidden="true">
+            <span class="w-5 h-5 rounded-full bg-chip-red border border-dashed border-on-cosmic/80"></span>
+            <span class="w-5 h-5 rounded-full bg-chip-green border border-dashed border-on-cosmic/80"></span>
+          </span>
+          <svg class="relative z-10 w-11 h-11 shrink-0 brightness-110" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+            <ellipse cx="22" cy="18" rx="6.5" ry="11" transform="rotate(35 22 18)" fill="#FACC15"></ellipse>
+            <path d="M19 14L24 19M16 18L21 23M22 12L26 16" stroke="#CA8A04" stroke-width="1.5" stroke-linecap="round"></path>
+            <path d="M11 29C9 23 12 17 17 14C14 21 15 25 18 28C15 30 12 31 11 29Z" fill="#22C55E"></path>
+            <path d="M11 29C17 31 23 28 26 23C20 26 16 25 13 22C11 25 10 28 11 29Z" fill="#4ADE80"></path>
+          </svg>
+          <span data-arc class="relative z-10 w-full bg-bubble-arc text-on-cosmic font-label text-label-sm text-center py-0.5 leading-none">x5</span>
+        </span>
+      </button>
+
+      <!-- 3: Carrot (4:30, x5, Veg) -->
+      <button type="button" data-tile-index="3" style="left: 75%; top: 75%;" class="bubble-pod overflow-visible -translate-x-1/2 -translate-y-1/2 absolute z-10 w-[84px] h-[84px] rounded-full border-2 border-cosmic-ring/80 transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold">
+        <span data-tile-bet class="hidden absolute -top-2.5 left-1/2 -translate-x-1/2 z-20 px-1.5 py-0.5 rounded-full bg-gold text-on-gold font-label text-label-sm tabular-nums leading-none whitespace-nowrap shadow">Select0</span>
+        <span class="w-full h-full rounded-full overflow-hidden flex flex-col items-center justify-between pt-gutter-xs pb-0 relative">
+          <span data-chip-stack class="hidden absolute bottom-4 inset-x-0 flex items-center justify-center -space-x-2 pointer-events-none opacity-90" aria-hidden="true">
+            <span class="w-5 h-5 rounded-full bg-chip-red border border-dashed border-on-cosmic/80"></span>
+            <span class="w-5 h-5 rounded-full bg-chip-green border border-dashed border-on-cosmic/80"></span>
+          </span>
+          <svg class="relative z-10 w-11 h-11 shrink-0 brightness-110" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+            <path d="M26 7C28 5 32 6 31 9C34 9 35 13 32 14C34 16 31 19 28 17L25 14L26 7Z" fill="#4ADE80"></path>
+            <path d="M25 12C27 14 27 17 25 19L12 32C10 34 7 31 9 29L22 16C23 14 24 12 25 12Z" fill="#FB923C"></path>
+            <path d="M19 19L22 22M15 23L18 26" stroke="#C2410C" stroke-width="1.8" stroke-linecap="round"></path>
+          </svg>
+          <span data-arc class="relative z-10 w-full bg-bubble-arc text-on-cosmic font-label text-label-sm text-center py-0.5 leading-none">x5</span>
+        </span>
+      </button>
+
+      <!-- 4: Hotdog (6 o'clock, x10, Big) -->
+      <button type="button" data-tile-index="4" style="left: 50%; top: 85%;" class="bubble-pod overflow-visible -translate-x-1/2 -translate-y-1/2 absolute z-10 w-[84px] h-[84px] rounded-full border-2 border-cosmic-ring/80 transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold">
+        <span data-tile-bet class="hidden absolute -top-2.5 left-1/2 -translate-x-1/2 z-20 px-1.5 py-0.5 rounded-full bg-gold text-on-gold font-label text-label-sm tabular-nums leading-none whitespace-nowrap shadow">Select0</span>
+        <span class="w-full h-full rounded-full overflow-hidden flex flex-col items-center justify-between pt-gutter-xs pb-0 relative">
+          <span data-chip-stack class="hidden absolute bottom-4 inset-x-0 flex items-center justify-center -space-x-2 pointer-events-none opacity-90" aria-hidden="true">
+            <span class="w-5 h-5 rounded-full bg-chip-red border border-dashed border-on-cosmic/80"></span>
+            <span class="w-5 h-5 rounded-full bg-chip-green border border-dashed border-on-cosmic/80"></span>
+          </span>
+          <svg class="relative z-10 w-11 h-11 shrink-0 brightness-110" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+            <rect x="8" y="15" width="24" height="10" rx="5" transform="rotate(-30 20 20)" fill="#F59E0B"></rect>
+            <rect x="7" y="17" width="26" height="6" rx="3" transform="rotate(-30 20 20)" fill="#DC2626"></rect>
+            <path d="M13 24C15 21 17 23 19 20C21 17 23 19 25 16" stroke="#FDE047" stroke-width="1.8" stroke-linecap="round"></path>
+          </svg>
+          <span data-arc class="relative z-10 w-full bg-bubble-arc text-on-cosmic font-label text-label-sm text-center py-0.5 leading-none">x10</span>
+        </span>
+      </button>
+
+      <!-- 5: Skewer (7:30, x15, Big) -->
+      <button type="button" data-tile-index="5" style="left: 25%; top: 75%;" class="bubble-pod overflow-visible -translate-x-1/2 -translate-y-1/2 absolute z-10 w-[84px] h-[84px] rounded-full border-2 border-cosmic-ring/80 transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold">
+        <span data-tile-bet class="hidden absolute -top-2.5 left-1/2 -translate-x-1/2 z-20 px-1.5 py-0.5 rounded-full bg-gold text-on-gold font-label text-label-sm tabular-nums leading-none whitespace-nowrap shadow">Select0</span>
+        <span class="w-full h-full rounded-full overflow-hidden flex flex-col items-center justify-between pt-gutter-xs pb-0 relative">
+          <span data-chip-stack class="hidden absolute bottom-4 inset-x-0 flex items-center justify-center -space-x-2 pointer-events-none opacity-90" aria-hidden="true">
+            <span class="w-5 h-5 rounded-full bg-chip-red border border-dashed border-on-cosmic/80"></span>
+            <span class="w-5 h-5 rounded-full bg-chip-green border border-dashed border-on-cosmic/80"></span>
+          </span>
+          <svg class="relative z-10 w-11 h-11 shrink-0 brightness-110" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+            <path d="M10 10L30 30" stroke="#D6D3D1" stroke-width="2" stroke-linecap="round"></path>
+            <polygon points="10,16 18,9 16,19" fill="#92400E"></polygon>
+            <circle cx="19" cy="19" r="4" fill="#FBBF24"></circle>
+            <rect x="20" y="21" width="7" height="7" rx="1.5" transform="rotate(-45 23.5 24.5)" fill="#FEF3C7"></rect>
+          </svg>
+          <span data-arc class="relative z-10 w-full bg-bubble-arc text-on-cosmic font-label text-label-sm text-center py-0.5 leading-none">x15</span>
+        </span>
+      </button>
+
+      <!-- 6: Chicken Drumstick (9 o'clock, x25, Big) -->
+      <button type="button" data-tile-index="6" style="left: 14%; top: 51%;" class="bubble-pod overflow-visible -translate-x-1/2 -translate-y-1/2 absolute z-10 w-[84px] h-[84px] rounded-full border-2 border-cosmic-ring/80 transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold">
+        <span data-tile-bet class="hidden absolute -top-2.5 left-1/2 -translate-x-1/2 z-20 px-1.5 py-0.5 rounded-full bg-gold text-on-gold font-label text-label-sm tabular-nums leading-none whitespace-nowrap shadow">Select0</span>
+        <span class="w-full h-full rounded-full overflow-hidden flex flex-col items-center justify-between pt-gutter-xs pb-0 relative">
+          <span data-chip-stack class="hidden absolute bottom-4 inset-x-0 flex items-center justify-center -space-x-2 pointer-events-none opacity-90" aria-hidden="true">
+            <span class="w-5 h-5 rounded-full bg-chip-red border border-dashed border-on-cosmic/80"></span>
+            <span class="w-5 h-5 rounded-full bg-chip-green border border-dashed border-on-cosmic/80"></span>
+          </span>
+          <svg class="relative z-10 w-11 h-11 shrink-0 brightness-110" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+            <path d="M23 23L29 29" stroke="#FDE68A" stroke-width="4" stroke-linecap="round"></path>
+            <circle cx="30.5" cy="28.5" r="2.2" fill="#FEF3C7"></circle>
+            <circle cx="28.5" cy="30.5" r="2.2" fill="#FEF3C7"></circle>
+            <path d="M11 15C11 10.5 16 8 20.5 10.5C24.5 12.8 27 18 24 23C21.5 26 16 25 13 21.5C11 19 11 17 11 15Z" fill="#B45309"></path>
+            <ellipse cx="16.5" cy="14.5" rx="3" ry="1.8" transform="rotate(-35 16.5 14.5)" fill="#F59E0B"></ellipse>
+          </svg>
+          <span data-arc class="relative z-10 w-full bg-bubble-arc text-on-cosmic font-label text-label-sm text-center py-0.5 leading-none">x25</span>
+        </span>
+      </button>
+
+      <!-- 7: Steak (10:30, x45, Big) -->
+      <button type="button" data-tile-index="7" style="left: 23%; top: 26%;" class="bubble-pod overflow-visible -translate-x-1/2 -translate-y-1/2 absolute z-10 w-[84px] h-[84px] rounded-full border-2 border-cosmic-ring/80 transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold">
+        <span data-tile-bet class="hidden absolute -top-2.5 left-1/2 -translate-x-1/2 z-20 px-1.5 py-0.5 rounded-full bg-gold text-on-gold font-label text-label-sm tabular-nums leading-none whitespace-nowrap shadow">Select0</span>
+        <span class="w-full h-full rounded-full overflow-hidden flex flex-col items-center justify-between pt-gutter-xs pb-0 relative">
+          <span data-chip-stack class="hidden absolute bottom-4 inset-x-0 flex items-center justify-center -space-x-2 pointer-events-none opacity-90" aria-hidden="true">
+            <span class="w-5 h-5 rounded-full bg-chip-red border border-dashed border-on-cosmic/80"></span>
+            <span class="w-5 h-5 rounded-full bg-chip-green border border-dashed border-on-cosmic/80"></span>
+          </span>
+          <svg class="relative z-10 w-11 h-11 shrink-0 brightness-110" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+            <path d="M10 22C10 15 16 11 23 11C28 11 31 15 31 20C31 26 24 30 17 30C12 30 10 26 10 22Z" fill="#FECACA"></path>
+            <path d="M12 22C12 16.5 17 13 23 13C27 13 29 16 29 20C29 25 23 28 17 28C13.5 28 12 25 12 22Z" fill="#E11D48"></path>
+            <circle cx="17" cy="22" r="3" fill="#FFF1F2"></circle>
+            <path d="M22 17C24 17 26 18.5 25.5 20.5" stroke="#FDA4AF" stroke-width="1.8" stroke-linecap="round"></path>
+          </svg>
+          <span data-arc class="relative z-10 w-full bg-bubble-arc text-on-cosmic font-label text-label-sm text-center py-0.5 leading-none">x45</span>
+        </span>
+      </button>
+
+      <!-- Bottom-Left Corner Combo: Pizza -->
+      <button type="button" id="pizza-combo-btn" aria-label="Pizza - Bet on all 4 big items" class="absolute left-2 bottom-2 z-20 flex flex-col items-center transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold">
+        <span class="bubble-pod w-14 h-14 rounded-full border border-cosmic-ring flex items-center justify-center">
+          <svg class="w-9 h-9 brightness-110" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 3L21 19H3L12 3Z" fill="#FACC15"></path>
+            <path d="M4 18C7 16.5 17 16.5 20 18L21 20H3L4 18Z" fill="#D97706"></path>
+            <circle cx="12" cy="11" r="1.5" fill="#DC2626"></circle>
+            <circle cx="9" cy="15" r="1.5" fill="#DC2626"></circle>
+            <circle cx="15" cy="15" r="1.5" fill="#DC2626"></circle>
+          </svg>
+        </span>
+        <span data-design-text-token="label-sm" class="-mt-1.5 px-gutter-sm py-0.5 rounded-full bg-lavender-muted text-cosmic-deep font-label text-label-sm leading-none">Pizza</span>
+      </button>
+
+      <!-- Bottom-Right Corner Combo: Salad -->
+      <button type="button" id="salad-combo-btn" aria-label="Salad - Bet on all 4 veggies" class="absolute right-2 bottom-2 z-20 flex flex-col items-center transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold">
+        <span class="bubble-pod w-14 h-14 rounded-full border border-cosmic-ring flex items-center justify-center">
+          <svg class="w-9 h-9 brightness-110" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M4 13H20C20 17.5 16.5 20 12 20C7.5 20 4 17.5 4 13Z" fill="#E2E8F0"></path>
+            <circle cx="9" cy="11" r="3" fill="#4ADE80"></circle>
+            <circle cx="15" cy="11" r="3" fill="#22C55E"></circle>
+            <circle cx="12" cy="9" r="2.5" fill="#EF4444"></circle>
+          </svg>
+        </span>
+        <span data-design-text-token="label-sm" class="-mt-1.5 px-gutter-sm py-0.5 rounded-full bg-lavender-muted text-cosmic-deep font-label text-label-sm leading-none">Salad</span>
+      </button>
+    </section>
+
+    <!-- Instruction Strip + Casino Chip Selector -->
+    <section aria-label="Coin Selector" class="w-full flex flex-col gap-gutter-xs">
+      <div class="w-full rounded-sm bg-violet-strip/90 border border-cosmic-ring/50 py-1 px-gutter-md text-center">
+        <span id="status-banner" data-design-text-token="body-sm" class="font-body text-body-sm text-on-cosmic">Choose the amount -&gt; Choose food</span>
+      </div>
+
+      <!-- Horizontal Scrollable Casino Chips -->
+      <div class="w-full rounded-md bg-violet-tray/95 border border-cosmic-ring/60 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] px-gutter-sm py-gutter-sm overflow-x-auto no-scrollbar flex items-center gap-gutter-sm" role="group" aria-label="Coin denomination">
+        <button type="button" data-coin-value="100" aria-pressed="false" class="shrink-0 w-12 h-12 rounded-full bg-chip-pink border-[3px] chip-ring border-on-cosmic/80 text-on-cosmic font-label text-label-sm tabular-nums flex items-center justify-center transition-transform active:scale-95">100</button>
+        <button type="button" data-coin-value="1000" aria-pressed="true" class="shrink-0 w-12 h-12 rounded-full bg-chip-red border-[3px] chip-ring border-gold text-on-cosmic font-label text-label-sm tabular-nums flex items-center justify-center ring-2 ring-gold transition-transform active:scale-95">1K</button>
+        <button type="button" data-coin-value="10000" aria-pressed="false" class="shrink-0 w-12 h-12 rounded-full bg-chip-teal border-[3px] chip-ring border-on-cosmic/80 text-on-cosmic font-label text-label-sm tabular-nums flex items-center justify-center transition-transform active:scale-95">10K</button>
+        <button type="button" data-coin-value="50000" aria-pressed="false" class="shrink-0 w-12 h-12 rounded-full bg-chip-blue border-[3px] chip-ring border-on-cosmic/80 text-on-cosmic font-label text-label-sm tabular-nums flex items-center justify-center transition-transform active:scale-95">50K</button>
+        <button type="button" data-coin-value="100000" aria-pressed="false" class="shrink-0 w-12 h-12 rounded-full bg-chip-green border-[3px] chip-ring border-on-cosmic/80 text-on-cosmic font-label text-label-sm tabular-nums flex items-center justify-center transition-transform active:scale-95">100K</button>
+        <button type="button" data-coin-value="500000" aria-pressed="false" class="shrink-0 w-12 h-12 rounded-full bg-chip-purple border-[3px] chip-ring border-on-cosmic/80 text-on-cosmic font-label text-label-sm tabular-nums flex items-center justify-center transition-transform active:scale-95">500K</button>
+        <button type="button" data-coin-value="1000000" aria-pressed="false" class="shrink-0 w-12 h-12 rounded-full bg-chip-orange border-[3px] chip-ring border-on-cosmic/80 text-on-cosmic font-label text-label-sm tabular-nums flex items-center justify-center transition-transform active:scale-95">1M</button>
+        <button type="button" data-coin-value="5000000" aria-pressed="false" class="shrink-0 w-12 h-12 rounded-full bg-chip-slate border-[3px] chip-ring border-on-cosmic/80 text-on-cosmic font-label text-label-sm tabular-nums flex items-center justify-center transition-transform active:scale-95">5M</button>
+        <button type="button" data-coin-value="10000000" aria-pressed="false" class="shrink-0 w-12 h-12 rounded-full bg-gold-deep border-[3px] chip-ring border-on-cosmic/80 text-on-cosmic font-label text-label-sm tabular-nums flex items-center justify-center transition-transform active:scale-95">10M</button>
+      </div>
+    </section>
+
+    <!-- Remaining Lucky Coins & I Won Today -->
+    <section aria-label="Player Balances" class="w-full grid grid-cols-2 gap-gutter-sm">
+      <div class="rounded-md bg-violet-tray/90 border border-cosmic-ring/50 px-gutter-sm py-gutter-xs flex items-center justify-between gap-gutter-xs">
+        <div class="flex flex-col min-w-0">
+          <span data-design-text-token="label-sm" class="font-body text-label-sm text-lavender-muted leading-tight">Remaining lucky coins</span>
+          <span id="balance-display" data-design-text-token="title-md" class="font-display text-title-md text-on-cosmic tabular-nums leading-tight">18,000</span>
+        </div>
+      </div>
+
+      <div class="rounded-md bg-violet-tray/90 border border-cosmic-ring/50 px-gutter-sm py-gutter-xs flex flex-col items-center justify-center text-center">
+        <span data-design-text-token="label-sm" class="font-body text-label-sm text-lavender-muted leading-tight">I won today</span>
+        <span id="won-today-display" data-design-text-token="title-md" class="font-display text-title-md text-gold tabular-nums leading-tight">0</span>
+      </div>
+    </section>
+
+    <!-- Bottom Result Bar (6 Foods) -->
+    <footer class="result-strip w-full rounded-md border border-gold/75 px-gutter-sm py-gutter-xs flex items-center gap-gutter-sm">
+      <span data-design-text-token="title-md" class="font-display text-title-md text-gold shrink-0">Result</span>
+      <div id="recent-results" class="flex-1 grid grid-cols-6 gap-gutter-xs" aria-live="polite"></div>
+    </footer>
+
+    <!-- Record Modal (Game Records Sheet) -->
+    <div id="record-modal" role="dialog" aria-modal="true" aria-labelledby="record-title" class="hidden fixed inset-0 z-50 bg-cosmic-deep/85 flex items-center justify-center p-page-margin">
+      <div class="records-shell w-full max-w-md max-h-[839px] rounded-lg border-2 border-lavender-glow p-gutter-md pt-0 flex flex-col gap-gutter-sm overflow-hidden" data-stitch-vh="max-h-[839px]===max-h-[82vh]">
+        <div class="relative w-full flex items-center justify-center pt-0 pb-gutter-xs shrink-0">
+          <div class="records-banner px-gutter-lg py-gutter-sm rounded-b-md border-x-2 border-b-2 border-gold flex items-center justify-center">
+            <h2 id="record-title" data-design-text-token="headline-md" class="font-display text-headline-md text-on-gold leading-none">Game Records</h2>
+          </div>
+          <button type="button" id="record-close-btn" aria-label="Close Game Records" class="absolute right-0 top-2 w-8 h-8 rounded-full bg-cosmic-panel/40 text-on-cosmic flex items-center justify-center transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+          </button>
+        </div>
+        <div class="flex-1 min-h-0 overflow-y-auto rounded-md bg-violet-strip border border-cosmic-border/60 p-gutter-sm flex flex-col gap-gutter-sm">
+          <ul id="record-list" class="flex flex-col gap-gutter-sm"></ul>
+          <p data-design-text-token="body-sm" class="text-body-sm text-lavender-muted/80 text-center py-gutter-sm">No more</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title" class="hidden fixed inset-0 z-50 bg-cosmic-deep/80 flex items-center justify-center p-page-margin">
+      <div class="w-full max-w-sm rounded-lg bg-cosmic-panel text-on-cosmic border border-cosmic-border p-gutter-lg flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between">
+          <h2 id="settings-title" data-design-text-token="title-md" class="font-title text-title-md text-gold">Settings</h2>
+          <button type="button" id="settings-close-btn" aria-label="Close settings" class="w-8 h-8 rounded-full bg-cosmic-card text-on-cosmic flex items-center justify-center hover:bg-cosmic-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold">
+            <span class="material-symbols-outlined text-label-lg" aria-hidden="true">close</span>
+          </button>
+        </div>
+
+        <div class="flex flex-col gap-gutter-sm">
+          <!-- Background Music + Volume + Vibe -->
+          <div class="flex flex-col gap-gutter-xs rounded-sm bg-cosmic-card px-gutter-md py-gutter-sm">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="material-symbols-outlined text-title-md text-gold" aria-hidden="true">music_note</span>
+                <span data-design-text-token="label-md" class="font-label text-label-md text-on-cosmic">Background Music</span>
+              </div>
+              <button type="button" id="settings-music-toggle" role="switch" aria-checked="false" class="w-12 h-7 rounded-full bg-cosmic-bg border border-cosmic-border p-0.5 flex items-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold">
+                <span class="w-5 h-5 rounded-full bg-lavender-muted transition-transform"></span>
+              </button>
+            </div>
+            <div class="flex items-center justify-between gap-gutter-sm pt-1">
+              <label for="settings-music-vol" data-design-text-token="body-sm" class="text-body-sm text-lavender-muted shrink-0">Music Vol</label>
+              <input id="settings-music-vol" type="range" min="0" max="100" value="70" class="w-full accent-gold cursor-pointer">
+              <span id="settings-music-vol-label" data-design-text-token="label-sm" class="font-label text-label-sm text-gold tabular-nums w-9 text-right shrink-0">70%</span>
+            </div>
+            <div class="flex items-center justify-between gap-gutter-xs pt-1">
+              <span data-design-text-token="body-sm" class="text-body-sm text-lavender-muted shrink-0">Vibe</span>
+              <div class="flex items-center gap-gutter-xs" role="group" aria-label="Music Vibe">
+                <button type="button" data-vibe="arcade" class="px-2 py-0.5 rounded-full font-label text-label-sm bg-gold text-on-gold font-bold border border-gold">Arcade</button>
+                <button type="button" data-vibe="chill" class="px-2 py-0.5 rounded-full font-label text-label-sm bg-cosmic-bg text-lavender-muted border border-cosmic-border">Chill</button>
+                <button type="button" data-vibe="upbeat" class="px-2 py-0.5 rounded-full font-label text-label-sm bg-cosmic-bg text-lavender-muted border border-cosmic-border">Upbeat</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sound Effects + Volume -->
+          <div class="flex flex-col gap-gutter-xs rounded-sm bg-cosmic-card px-gutter-md py-gutter-sm">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="material-symbols-outlined text-title-md text-gold" aria-hidden="true">volume_up</span>
+                <span data-design-text-token="label-md" class="font-label text-label-md text-on-cosmic">Sound Effects</span>
+              </div>
+              <button type="button" id="settings-sound-toggle" role="switch" aria-checked="false" class="w-12 h-7 rounded-full bg-cosmic-bg border border-cosmic-border p-0.5 flex items-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold">
+                <span class="w-5 h-5 rounded-full bg-lavender-muted transition-transform"></span>
+              </button>
+            </div>
+            <div class="flex items-center justify-between gap-gutter-sm pt-1">
+              <label for="settings-sfx-vol" data-design-text-token="body-sm" class="text-body-sm text-lavender-muted shrink-0">SFX Vol</label>
+              <input id="settings-sfx-vol" type="range" min="0" max="100" value="80" class="w-full accent-gold cursor-pointer">
+              <span id="settings-sfx-vol-label" data-design-text-token="label-sm" class="font-label text-label-sm text-gold tabular-nums w-9 text-right shrink-0">80%</span>
+            </div>
+          </div>
+
+          <!-- Round Timer -->
+          <div class="flex items-center justify-between rounded-sm bg-cosmic-card px-gutter-md py-gutter-sm">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-title-md text-gold" aria-hidden="true">timer</span>
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-cosmic">Round Timer</span>
+            </div>
+            <div class="flex items-center gap-gutter-xs" role="group" aria-label="Round Timer Duration">
+              <button type="button" data-duration="5" class="px-2.5 py-1 rounded-full font-label text-label-sm bg-cosmic-bg text-lavender-muted border border-cosmic-border">5s</button>
+              <button type="button" data-duration="10" class="px-2.5 py-1 rounded-full font-label text-label-sm bg-cosmic-bg text-lavender-muted border border-cosmic-border">10s</button>
+              <button type="button" data-duration="18" class="px-2.5 py-1 rounded-full font-label text-label-sm bg-gold text-on-gold font-bold border border-gold">18s</button>
+            </div>
+          </div>
+
+          <!-- Auto-Spin -->
+          <div class="flex items-center justify-between rounded-sm bg-cosmic-card px-gutter-md py-gutter-sm">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-title-md text-gold" aria-hidden="true">autorenew</span>
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-cosmic">Auto-Spin</span>
+            </div>
+            <button type="button" id="settings-autospin-toggle" role="switch" aria-checked="true" class="w-12 h-7 rounded-full bg-gold border border-gold p-0.5 flex items-center justify-end transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold">
+              <span class="w-5 h-5 rounded-full bg-on-gold transition-transform"></span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Help & Support Modal -->
+    <div id="help-modal" role="dialog" aria-modal="true" aria-labelledby="help-title" class="hidden fixed inset-0 z-50 bg-cosmic-deep/80 flex items-center justify-center p-page-margin">
+      <div class="w-full max-w-sm rounded-lg bg-cosmic-panel text-on-cosmic border border-cosmic-border p-gutter-lg flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between">
+          <h2 id="help-title" data-design-text-token="title-md" class="font-title text-title-md text-gold">Help &amp; Support</h2>
+          <button type="button" id="help-close-btn" aria-label="Close help and support" class="w-8 h-8 rounded-full bg-cosmic-card text-on-cosmic flex items-center justify-center hover:bg-cosmic-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold">
+            <span class="material-symbols-outlined text-label-lg" aria-hidden="true">close</span>
+          </button>
+        </div>
+
+        <!-- Tabs: How to Play / Support -->
+        <div class="grid grid-cols-2 gap-gutter-xs rounded-sm bg-cosmic-deep p-1 border border-cosmic-border/60" role="tablist">
+          <button type="button" id="help-tab-rules" role="tab" aria-selected="true" class="rounded-sm bg-gold text-on-gold font-label text-label-md py-1.5 transition-colors">How to Play</button>
+          <button type="button" id="help-tab-support" role="tab" aria-selected="false" class="rounded-sm text-lavender-muted font-label text-label-md py-1.5 transition-colors">Support</button>
+        </div>
+
+        <!-- Panel 1: How to Play -->
+        <div id="help-panel-rules" role="tabpanel" class="flex flex-col gap-gutter-sm">
+          <ul class="flex flex-col gap-gutter-sm text-body-sm text-on-cosmic">
+            <li class="rounded-sm bg-cosmic-card px-gutter-md py-gutter-sm">1. Pick a coin chip from the bottom tray (<strong class="text-gold">100</strong> to <strong class="text-gold">10M</strong>).</li>
+            <li class="rounded-sm bg-cosmic-card px-gutter-md py-gutter-sm">2. Tap any food bubble on the wheel, or tap <strong class="text-gold">Pizza</strong> (all 4 meat/grill) or <strong class="text-gold">Salad</strong> (all 4 veggies).</li>
+            <li class="rounded-sm bg-cosmic-card px-gutter-md py-gutter-sm">3. Tap the center <strong class="text-gold">Greedy Pro</strong> hub to spin immediately, or wait for the timer.</li>
+          </ul>
+        </div>
+
+        <!-- Panel 2: Support -->
+        <div id="help-panel-support" role="tabpanel" class="hidden flex flex-col gap-gutter-sm">
+          <div class="flex flex-col gap-gutter-xs">
+            <label for="support-topic" data-design-text-token="label-sm" class="font-label text-label-sm text-lavender-muted">Issue Topic</label>
+            <select id="support-topic" class="w-full rounded-sm bg-cosmic-deep border border-cosmic-border px-gutter-md py-gutter-xs text-body-sm text-on-cosmic focus:border-gold focus:outline-none focus:ring-1 focus:ring-gold">
+              <option value="Missing Coins">Missing Coins / Reward</option>
+              <option value="Game Lag">Wheel Lag or Freeze</option>
+              <option value="History Sync">Game History Not Updating</option>
+              <option value="Other">Other Question</option>
+            </select>
+          </div>
+          <div class="flex flex-col gap-gutter-xs">
+            <label for="support-message-input" data-design-text-token="label-sm" class="font-label text-label-sm text-lavender-muted">Describe your issue</label>
+            <textarea id="support-message-input" rows="3" maxlength="240" placeholder="Tell us what happened..." class="w-full rounded-sm bg-cosmic-deep border border-cosmic-border px-gutter-md py-gutter-xs text-body-sm text-on-cosmic placeholder:text-lavender-muted/60 focus:border-gold focus:outline-none focus:ring-1 focus:ring-gold"></textarea>
+          </div>
+          <button type="button" id="support-submit-btn" class="w-full rounded-full bg-gold text-on-gold font-display text-label-lg py-2 transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-cosmic">Send to Support</button>
+          <p id="support-status" data-design-text-token="body-sm" class="hidden rounded-sm bg-cosmic-card border border-success/60 px-gutter-md py-gutter-xs text-body-sm text-success text-center"></p>
+          <p data-design-text-token="body-sm" class="text-body-sm text-lavender-muted text-center">24/7 Support: <span class="text-gold">support@greedypro.app</span></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Leaderboard Rank Modal -->
+    <div id="rank-modal" role="dialog" aria-modal="true" aria-labelledby="rank-title" class="hidden fixed inset-0 z-50 bg-cosmic-deep/80 flex items-center justify-center p-page-margin">
+      <div class="w-full max-w-sm rounded-lg bg-cosmic-panel text-on-cosmic border border-cosmic-border p-gutter-lg flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between">
+          <h2 id="rank-title" data-design-text-token="title-md" class="font-title text-title-md text-gold">Today&#39;s Rank</h2>
+          <button type="button" id="rank-close-btn" aria-label="Close rank" class="w-8 h-8 rounded-full bg-cosmic-card text-on-cosmic flex items-center justify-center hover:bg-cosmic-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold">
+            <span class="material-symbols-outlined text-label-lg" aria-hidden="true">close</span>
+          </button>
+        </div>
+        <ul id="rank-list" class="flex flex-col gap-gutter-sm"></ul>
+      </div>
+    </div>
+
+    <!-- Winner Announcement Popup -->
+    <div id="winner-modal" role="dialog" aria-modal="true" aria-labelledby="winner-title" class="hidden fixed inset-0 z-50 bg-cosmic-deep/80 flex items-center justify-center p-page-margin">
+      <div class="w-full max-w-xs rounded-lg bg-cosmic-panel text-on-cosmic border-2 border-gold p-gutter-lg flex flex-col items-center text-center gap-gutter-md shadow-[0_0_32px_rgba(255,210,63,0.35)]">
+        <div class="w-full flex items-center justify-between">
+          <span id="winner-badge" data-design-text-token="label-sm" class="px-2.5 py-0.5 rounded-full bg-gold text-on-gold font-label text-label-sm font-bold tracking-wide">YOU WON!</span>
+          <button type="button" id="winner-close-btn" aria-label="Close winner announcement" class="w-8 h-8 rounded-full bg-cosmic-card text-on-cosmic flex items-center justify-center hover:bg-cosmic-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold">
+            <span class="material-symbols-outlined text-label-lg" aria-hidden="true">close</span>
+          </button>
+        </div>
+        <div id="winner-icon-slot" class="bubble-pod w-20 h-20 rounded-full border-2 border-gold flex items-center justify-center"></div>
+        <div class="flex flex-col gap-0.5">
+          <h2 id="winner-title" data-design-text-token="headline-md" class="font-display text-headline-md text-gold">x45 Steak!</h2>
+          <p id="winner-sub" data-design-text-token="body-sm" class="text-body-sm text-lavender-muted">Winning Dish</p>
+        </div>
+        <div class="w-full rounded-md bg-cosmic-card border border-cosmic-border px-gutter-md py-gutter-sm flex flex-col items-center gap-0.5">
+          <span id="winner-amount-label" data-design-text-token="label-sm" class="font-label text-label-sm text-lavender-muted">Coins Won</span>
+          <span id="winner-amount" data-design-text-token="display-lg-mobile" class="font-display text-display-lg-mobile text-gold tabular-nums">+45,000</span>
+        </div>
+        <button type="button" id="winner-ok-btn" class="w-full rounded-full bg-gold text-on-gold font-display text-title-md py-2 transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-cosmic">Collect</button>
+      </div>
+    </div>
+
+    <!-- User Profile Modal -->
+    <div id="profile-modal" role="dialog" aria-modal="true" aria-labelledby="profile-title" class="hidden fixed inset-0 z-50 bg-cosmic-deep/80 flex items-center justify-center p-page-margin">
+      <div class="w-full max-w-sm rounded-lg bg-cosmic-panel text-on-cosmic border border-cosmic-border p-gutter-lg flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between">
+          <h2 id="profile-title" data-design-text-token="title-md" class="font-title text-title-md text-gold">Player Profile</h2>
+          <button type="button" id="profile-close-btn" aria-label="Close profile" class="w-8 h-8 rounded-full bg-cosmic-card text-on-cosmic flex items-center justify-center hover:bg-cosmic-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold">
+            <span class="material-symbols-outlined text-label-lg" aria-hidden="true">close</span>
+          </button>
+        </div>
+
+        <!-- Identity Header -->
+        <div class="flex items-center gap-gutter-md rounded-md bg-cosmic-card border border-cosmic-border/80 p-gutter-md">
+          <div id="profile-avatar-badge" class="w-14 h-14 rounded-full bg-violet-hub border-2 border-gold flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-display-lg-mobile text-gold" aria-hidden="true">person</span>
+          </div>
+          <div class="flex-1 min-w-0 flex flex-col gap-1">
+            <div class="flex items-center gap-gutter-xs">
+              <span id="profile-display-name" data-design-text-token="title-md" class="font-display text-title-md text-on-cosmic truncate">LuckyPlayer</span>
+              <span data-design-text-token="label-sm" class="px-2 py-0.5 rounded-full bg-gold text-on-gold font-label text-label-sm leading-none shrink-0">VIP 3</span>
+            </div>
+            <span data-design-text-token="body-sm" class="text-body-sm text-lavender-muted tabular-nums">ID: 8842091</span>
+          </div>
+        </div>
+
+        <!-- Edit Name -->
+        <div class="flex flex-col gap-gutter-xs">
+          <label for="profile-name-input" data-design-text-token="label-sm" class="font-label text-label-sm text-lavender-muted">Nickname</label>
+          <div class="flex items-center gap-gutter-xs">
+            <input id="profile-name-input" type="text" maxlength="18" value="LuckyPlayer" class="flex-1 min-w-0 rounded-sm bg-cosmic-deep border border-cosmic-border px-gutter-md py-gutter-xs text-body-md text-on-cosmic focus:border-gold focus:outline-none focus:ring-1 focus:ring-gold">
+            <button type="button" id="profile-save-btn" class="px-gutter-md py-gutter-xs rounded-sm bg-gold text-on-gold font-label text-label-md shrink-0 transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-cosmic">Save</button>
+          </div>
+        </div>
+
+        <!-- Avatar Frame Color -->
+        <div class="flex items-center justify-between rounded-sm bg-cosmic-card px-gutter-md py-gutter-sm">
+          <span data-design-text-token="body-sm" class="text-body-sm text-lavender-muted">Avatar Frame</span>
+          <div class="flex items-center gap-gutter-xs">
+            <button type="button" data-avatar-theme="gold" aria-label="Gold frame" class="w-6 h-6 rounded-full bg-gold border-2 border-on-cosmic"></button>
+            <button type="button" data-avatar-theme="cosmic" aria-label="Cosmic frame" class="w-6 h-6 rounded-full bg-cosmic-ring border-2 border-transparent"></button>
+            <button type="button" data-avatar-theme="ruby" aria-label="Ruby frame" class="w-6 h-6 rounded-full bg-chip-pink border-2 border-transparent"></button>
+            <button type="button" data-avatar-theme="emerald" aria-label="Emerald frame" class="w-6 h-6 rounded-full bg-success border-2 border-transparent"></button>
+          </div>
+        </div>
+
+        <!-- Live Stats Grid -->
+        <div class="grid grid-cols-2 gap-gutter-sm">
+          <div class="rounded-sm bg-cosmic-card border border-cosmic-border/60 p-gutter-sm flex flex-col">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-lavender-muted">Total Spins</span>
+            <span id="profile-total-spins" data-design-text-token="title-md" class="font-display text-title-md text-on-cosmic tabular-nums">3</span>
+          </div>
+          <div class="rounded-sm bg-cosmic-card border border-cosmic-border/60 p-gutter-sm flex flex-col">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-lavender-muted">Wins</span>
+            <span id="profile-wins" data-design-text-token="title-md" class="font-display text-title-md text-success tabular-nums">2</span>
+          </div>
+          <div class="rounded-sm bg-cosmic-card border border-cosmic-border/60 p-gutter-sm flex flex-col">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-lavender-muted">Best Win</span>
+            <span id="profile-best-win" data-design-text-token="title-md" class="font-display text-title-md text-gold tabular-nums">45,000</span>
+          </div>
+          <div class="rounded-sm bg-cosmic-card border border-cosmic-border/60 p-gutter-sm flex flex-col">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-lavender-muted">Balance</span>
+            <span id="profile-balance" data-design-text-token="title-md" class="font-display text-title-md text-gold tabular-nums">18,000</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      const TILES = [
+        { index: 0, mult: 5, group: 'veg', weight: 20.625 },
+        { index: 1, mult: 5, group: 'veg', weight: 20.625 },
+        { index: 2, mult: 5, group: 'veg', weight: 20.625 },
+        { index: 3, mult: 5, group: 'veg', weight: 20.625 },
+        { index: 4, mult: 10, group: 'big', weight: 5.5 },
+        { index: 5, mult: 15, group: 'big', weight: 4 },
+        { index: 6, mult: 25, group: 'big', weight: 3 },
+        { index: 7, mult: 45, group: 'big', weight: 2 }
+      ];
+
+      let jackpot = 46650362;
+      let balance = 18000;
+      let wonToday = 0;
+      let selectedChip = 1000;
+      let bets = { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0 };
+      let recentResults = [5, 5, 2, 1, 0, 3];
+      let roundDuration = 18;
+      let timeLeft = roundDuration;
+      let autoSpin = true;
+      let isSpinning = false;
+      const HISTORY_STORAGE_KEY = 'greedy_pro_history';
+      const TILE_ICON_KEYS = ['tomato', 'salad', 'corn', 'carrot', 'hotdog', 'skewer', 'chicken', 'steak'];
+      const HISTORY_ICONS = {
+        steak: '<svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12C5 8.5 8 6 12.5 6C16.5 6 19 8.5 19 12C19 15.5 16 18 11.5 18C7.5 18 5 15.5 5 12Z" fill="#DC2626"/><path d="M7.5 12C7.5 9.8 9.4 8.2 12.2 8.2C14.8 8.2 16.5 9.8 16.5 12C16.5 14.2 14.6 15.8 11.8 15.8C9.2 15.8 7.5 14.2 7.5 12Z" fill="#FCA5A5"/><circle cx="11.5" cy="12" r="2" fill="#FFFFFF"/></svg>',
+        salad: '<svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 13H20C20 17.5 16.5 20 12 20C7.5 20 4 17.5 4 13Z" fill="#E2E8F0"/><circle cx="9" cy="11" r="3" fill="#4ADE80"/><circle cx="15" cy="11" r="3" fill="#22C55E"/><circle cx="12" cy="9" r="2.5" fill="#EF4444"/></svg>',
+        skewer: '<svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true"><line x1="5" y1="19" x2="19" y2="5" stroke="#FDE68A" stroke-width="2" stroke-linecap="round"/><circle cx="9.5" cy="14.5" r="2.2" fill="#D97706"/><circle cx="12.5" cy="11.5" r="2.2" fill="#EF4444"/><circle cx="15.5" cy="8.5" r="2.2" fill="#4ADE80"/></svg>',
+        pizza: '<svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3L21 19H3L12 3Z" fill="#FACC15"/><path d="M4 18C7 16.5 17 16.5 20 18L21 20H3L4 18Z" fill="#D97706"/><circle cx="12" cy="11" r="1.5" fill="#DC2626"/><circle cx="9" cy="15" r="1.5" fill="#DC2626"/><circle cx="15" cy="15" r="1.5" fill="#DC2626"/></svg>',
+        tomato: '<svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="13" r="6.5" fill="#EF4444"/><path d="M12 6.5C12 5 13 4 14.5 4M12 6.5C10.5 5 9 5.5 8.5 7M12 6.5C13.5 5.5 15 6 15.5 7.5" stroke="#22C55E" stroke-width="1.8" stroke-linecap="round"/></svg>',
+        chicken: '<svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5" fill="#D97706"/><path d="M14 14L18.5 18.5" stroke="#FEF3C7" stroke-width="3" stroke-linecap="round"/><circle cx="19" cy="19" r="1.5" fill="#FEF3C7"/></svg>',
+        hotdog: '<svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="9" width="16" height="6" rx="3" transform="rotate(-25 12 12)" fill="#F59E0B"/><rect x="5" y="10.2" width="14" height="3.6" rx="1.8" transform="rotate(-25 12 12)" fill="#DC2626"/></svg>',
+        corn: '<svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true"><ellipse cx="12" cy="12" rx="3.8" ry="6.5" transform="rotate(30 12 12)" fill="#FACC15"/><path d="M7 15C8.5 18 12.5 18.5 14 16" stroke="#22C55E" stroke-width="2.2" stroke-linecap="round"/></svg>',
+        carrot: '<svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M15 4C16.5 3 19 3.5 18.5 5.5C20 5.5 20.5 8 18.5 8.5L16.5 6.5L15 4Z" fill="#4ADE80"/><path d="M15 7L7 15C5.5 16.5 7.5 18.5 9 17L17 9L15 7Z" fill="#FB923C"/></svg>'
+      };
+      const HIST_GREEN_COIN = '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="#4ADE80"/><circle cx="8" cy="8" r="5" fill="#16A34A"/><circle cx="8" cy="8" r="2.2" fill="#DCFCE7"/></svg>';
+      const HIST_GOLD_COIN = '<svg class="w-4 h-4 shrink-0" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="#FFD23F"/><circle cx="8" cy="8" r="5" fill="#F59E0B"/><path d="M6 6L7 10L8 7.5L9 10L10 6" stroke="#FEF08A" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+      const DEFAULT_RECORDS = [];
+
+      function loadHistory() {
+        try {
+          const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+          }
+        } catch (e) {}
+        return DEFAULT_RECORDS.slice();
+      }
+
+      function saveHistory() {
+        try {
+          localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(recordEntries));
+        } catch (e) {}
+      }
+
+      function formatRecordTimestamp() {
+        const d = new Date();
+        const p = (n) => String(n).padStart(2, '0');
+        return d.getFullYear() + '.' + p(d.getMonth() + 1) + '.' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+      }
+
+      let recordEntries = loadHistory();
+      let roundCounter = (recordEntries[0] && typeof recordEntries[0].round === 'number' ? recordEntries[0].round : 154) + 1;
+
+      const balanceEl = document.getElementById('balance-display');
+      const wonTodayEl = document.getElementById('won-today-display');
+      const jackpotEl = document.getElementById('jackpot-display');
+      const timerValueEl = document.getElementById('timer-value');
+      const timerLabelEl = document.getElementById('timer-label');
+      const timerTriggerEl = document.getElementById('timer-trigger');
+      const statusBannerEl = document.getElementById('status-banner');
+      const recentEl = document.getElementById('recent-results');
+      const tileButtons = Array.from(document.querySelectorAll('[data-tile-index]'));
+      const chipButtons = Array.from(document.querySelectorAll('[data-coin-value]'));
+
+      const COMBO_SVGS = {
+        veg: '<svg class="w-6 h-6 shrink-0" viewBox="0 0 24 24" fill="none" aria-label="Salad"><path d="M4 13H20C20 17.5 16.5 20 12 20C7.5 20 4 17.5 4 13Z" fill="#E2E8F0"/><circle cx="9" cy="11" r="3" fill="#4ADE80"/><circle cx="15" cy="11" r="3" fill="#22C55E"/><circle cx="12" cy="9" r="2.5" fill="#EF4444"/></svg>',
+        big: '<svg class="w-6 h-6 shrink-0" viewBox="0 0 24 24" fill="none" aria-label="Pizza"><path d="M12 3L21 19H3L12 3Z" fill="#FACC15"/><path d="M4 18C7 16.5 17 16.5 20 18L21 20H3L4 18Z" fill="#D97706"/><circle cx="12" cy="11" r="1.5" fill="#DC2626"/><circle cx="9" cy="15" r="1.5" fill="#DC2626"/><circle cx="15" cy="15" r="1.5" fill="#DC2626"/></svg>'
+      };
+
+      function formatShort(num) {
+        if (num >= 1000000) return (num / 1000000) + 'M';
+        if (num >= 1000) return (num / 1000) + 'K';
+        return String(num);
+      }
+
+      function renderBalances() {
+        balanceEl.textContent = balance.toLocaleString('en-US');
+        wonTodayEl.textContent = wonToday.toLocaleString('en-US');
+        jackpotEl.textContent = jackpot.toLocaleString('en-US');
+      }
+
+      function renderBets() {
+        tileButtons.forEach((btn) => {
+          const idx = Number(btn.getAttribute('data-tile-index'));
+          const betEl = btn.querySelector('[data-tile-bet]');
+          const stackEl = btn.querySelector('[data-chip-stack]');
+          const arcEl = btn.querySelector('[data-arc]');
+          const amount = bets[idx] || 0;
+          if (amount > 0) {
+            betEl.textContent = 'Select' + formatShort(amount);
+            betEl.classList.remove('hidden');
+            if (stackEl) stackEl.classList.remove('hidden');
+            arcEl.classList.remove('bg-bubble-arc', 'text-on-cosmic');
+            arcEl.classList.add('bg-bubble-arc-active', 'text-on-gold');
+          } else {
+            betEl.textContent = 'Select0';
+            betEl.classList.add('hidden');
+            if (stackEl) stackEl.classList.add('hidden');
+            arcEl.classList.remove('bg-bubble-arc-active', 'text-on-gold');
+            arcEl.classList.add('bg-bubble-arc', 'text-on-cosmic');
+          }
+        });
+      }
+
+      function renderRecent() {
+        recentEl.innerHTML = '';
+        recentResults.slice(0, 6).forEach((item, index) => {
+          const cell = document.createElement('div');
+          cell.className = 'relative aspect-square rounded-sm bg-cosmic-panel border border-cosmic-border flex items-center justify-center p-0.5';
+          if (item === 'veg' || item === 'big') {
+            const wrapper = document.createElement('span');
+            wrapper.innerHTML = COMBO_SVGS[item];
+            cell.appendChild(wrapper.firstChild);
+          } else {
+            const btn = tileButtons.find((b) => Number(b.getAttribute('data-tile-index')) === item);
+            const svg = btn ? btn.querySelector('svg') : null;
+            if (svg) {
+              const clone = svg.cloneNode(true);
+              clone.setAttribute('class', 'w-6 h-6 shrink-0');
+              cell.appendChild(clone);
+            }
+          }
+          if (index === 0) {
+            const badge = document.createElement('span');
+            badge.className = 'absolute -bottom-1 left-1/2 -translate-x-1/2 px-1 rounded-full bg-gold text-on-gold font-label text-label-sm leading-none';
+            badge.textContent = 'new';
+            cell.appendChild(badge);
+          }
+          recentEl.appendChild(cell);
+        });
+      }
+
+      renderBalances();
+      renderBets();
+      renderRecent();
+
+      let synced = null, syncing = false;
+      function wallet(delta) {
+        return fetch('/wallet', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ session: parent.getSession(), delta }) })
+          .then((r) => { if (!r.ok) throw 0; return r.json(); });
+      }
+      function pendingBets() { return Object.values(bets).reduce((a, b) => a + b, 0); }
+      function syncWallet() {
+        if (synced === null || syncing) return;
+        const delta = balance - synced;
+        if (!delta) return;
+        syncing = true;
+        wallet(delta).then((r) => {
+          balance += r.coins - (synced + delta);
+          synced = r.coins;
+          syncing = false;
+          renderBalances();
+          syncWallet();
+        }).catch(() => { syncing = false; });
+      }
+      if (parent !== window && parent.getSession) {
+        balance = 0;
+        renderBalances();
+        wallet(0).then((r) => { balance = r.coins - pendingBets(); synced = r.coins; renderBalances(); })
+          .catch(() => { statusBannerEl.textContent = 'Wallet नहीं जुड़ा, game दोबारा खोलें'; });
+      }
+
+      chipButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (isSpinning) return;
+          selectedChip = Number(btn.getAttribute('data-coin-value'));
+          chipButtons.forEach((c) => {
+            const active = c === btn;
+            c.setAttribute('aria-pressed', active ? 'true' : 'false');
+            if (active) {
+              c.classList.remove('border-on-cosmic/80');
+              c.classList.add('border-gold', 'ring-2', 'ring-gold');
+              c.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+            } else {
+              c.classList.remove('border-gold', 'ring-2', 'ring-gold');
+              c.classList.add('border-on-cosmic/80');
+            }
+          });
+        });
+      });
+
+      tileButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (isSpinning) return;
+          const idx = Number(btn.getAttribute('data-tile-index'));
+          if (balance < selectedChip) {
+            statusBannerEl.textContent = 'Not enough coins!';
+            return;
+          }
+          balance -= selectedChip;
+          jackpot += Math.round(selectedChip * 0.05);
+          bets[idx] = (bets[idx] || 0) + selectedChip;
+        renderBalances();
+        renderBets();
+        playCoin();
+        statusBannerEl.textContent = 'Choose the amount -> Choose food';
+      });
+    });
+
+      function betGroup(indices, label) {
+        if (isSpinning) return;
+        const cost = selectedChip * indices.length;
+        if (balance < cost) {
+          statusBannerEl.textContent = 'Not enough coins!';
+          return;
+        }
+        balance -= cost;
+        jackpot += Math.round(cost * 0.05);
+        indices.forEach((idx) => {
+          bets[idx] = (bets[idx] || 0) + selectedChip;
+        });
+        renderBalances();
+        renderBets();
+        playCoin();
+        statusBannerEl.textContent = label;
+      }
+
+      document.getElementById('pizza-combo-btn').addEventListener('click', () => betGroup([4, 5, 6, 7], 'Pizza combo bet placed!'));
+      document.getElementById('salad-combo-btn').addEventListener('click', () => betGroup([0, 1, 2, 3], 'Salad combo bet placed!'));
+
+      const soundBtn = document.getElementById('sound-btn');
+      const soundIcon = document.getElementById('sound-icon');
+      const settingsSoundToggle = document.getElementById('settings-sound-toggle');
+      const settingsMusicToggle = document.getElementById('settings-music-toggle');
+
+      let muted = true;
+      let musicEnabled = true;
+      let sfxEnabled = true;
+      let musicVolume = 0.7;
+      let sfxVolume = 0.8;
+      let musicVibe = 'arcade';
+      let audioCtx = null;
+      let musicTimer = null;
+      let musicStep = 0;
+
+      const TRACKS = {
+        arcade: {
+          tempo: 230,
+          melody: [523.25, 659.25, 783.99, 880, 783.99, 659.25, 587.33, 659.25, 698.46, 880, 1046.5, 880, 783.99, 659.25, 587.33, 392],
+          bass: [130.81, 0, 196, 0, 130.81, 0, 196, 0, 174.61, 0, 130.81, 0, 196, 0, 196, 0]
+        },
+        chill: {
+          tempo: 320,
+          melody: [392, 493.88, 587.33, 659.25, 587.33, 493.88, 440, 392, 349.23, 440, 523.25, 587.33, 523.25, 440, 392, 329.63],
+          bass: [98, 0, 0, 146.83, 0, 0, 110, 0, 87.31, 0, 0, 130.81, 0, 0, 98, 0]
+        },
+        upbeat: {
+          tempo: 175,
+          melody: [659.25, 783.99, 880, 1046.5, 880, 783.99, 880, 1046.5, 1174.66, 1046.5, 880, 783.99, 659.25, 783.99, 880, 523.25],
+          bass: [130.81, 130.81, 196, 196, 174.61, 174.61, 196, 196, 130.81, 130.81, 196, 196, 174.61, 196, 130.81, 0]
+        }
+      };
+
+      function ensureCtx() {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return null;
+        if (!audioCtx) audioCtx = new Ctx();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        return audioCtx;
+      }
+
+      function playNote(freq, dur, type, vol, delay) {
+        const ctx = ensureCtx();
+        if (!ctx || !freq || vol <= 0.0002) return;
+        const now = ctx.currentTime + (delay || 0);
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type || 'triangle';
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(vol, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur + 0.02);
+      }
+
+      function stopMusic() {
+        if (musicTimer) {
+          clearInterval(musicTimer);
+          musicTimer = null;
+        }
+      }
+
+      function startMusic() {
+        if (muted || !musicEnabled || musicTimer) return;
+        ensureCtx();
+        const track = TRACKS[musicVibe] || TRACKS.arcade;
+        musicTimer = setInterval(() => {
+          if (muted || !musicEnabled) {
+            stopMusic();
+            return;
+          }
+          const activeTrack = TRACKS[musicVibe] || TRACKS.arcade;
+          const idx = musicStep % activeTrack.melody.length;
+          playNote(activeTrack.melody[idx], 0.19, 'triangle', 0.05 * musicVolume, 0);
+          if (activeTrack.bass[idx]) playNote(activeTrack.bass[idx], 0.24, 'sine', 0.055 * musicVolume, 0);
+          musicStep++;
+        }, track.tempo);
+      }
+
+      function playCoin() {
+        if (muted || !sfxEnabled || sfxVolume <= 0) return;
+        playNote(987.77, 0.09, 'sine', 0.075 * sfxVolume, 0);
+        playNote(1318.51, 0.14, 'sine', 0.075 * sfxVolume, 0.055);
+      }
+
+      function playTick() {
+        if (muted || !sfxEnabled || sfxVolume <= 0) return;
+        playNote(540, 0.04, 'triangle', 0.05 * sfxVolume, 0);
+      }
+
+      function playWin(isBig) {
+        if (muted || !sfxEnabled || sfxVolume <= 0) return;
+        const notes = isBig ? [523.25, 659.25, 783.99, 1046.5, 1318.51] : [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((n, i) => playNote(n, 0.22, 'triangle', 0.085 * sfxVolume, i * 0.075));
+      }
+
+      function setSwitchUI(el, on) {
+        if (!el) return;
+        el.setAttribute('aria-checked', String(on));
+        el.className = on
+          ? 'w-12 h-7 rounded-full bg-gold border border-gold p-0.5 flex items-center justify-end transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold'
+          : 'w-12 h-7 rounded-full bg-cosmic-bg border border-cosmic-border p-0.5 flex items-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold';
+        const knob = el.firstElementChild;
+        if (knob) {
+          knob.className = on
+            ? 'w-5 h-5 rounded-full bg-on-gold transition-transform'
+            : 'w-5 h-5 rounded-full bg-lavender-muted transition-transform';
+        }
+      }
+
+      function syncSoundUI() {
+        const anyOn = !muted && (musicEnabled || sfxEnabled);
+        soundIcon.textContent = anyOn ? 'volume_up' : 'volume_off';
+        setSwitchUI(settingsSoundToggle, !muted && sfxEnabled);
+        setSwitchUI(settingsMusicToggle, !muted && musicEnabled);
+        if (!muted && musicEnabled) {
+          startMusic();
+        } else {
+          stopMusic();
+        }
+      }
+
+      soundBtn.addEventListener('click', () => {
+        muted = !muted;
+        if (!muted && !musicEnabled && !sfxEnabled) {
+          musicEnabled = true;
+          sfxEnabled = true;
+        }
+        syncSoundUI();
+      });
+
+      document.getElementById('close-btn').addEventListener('click', () => {
+        if (isSpinning) return;
+        Object.keys(bets).forEach((k) => {
+          balance += bets[k];
+          bets[k] = 0;
+        });
+        renderBalances();
+        renderBets();
+        statusBannerEl.textContent = 'Bets cleared!';
+      });
+
+      function highlightPod(indices) {
+        tileButtons.forEach((btn) => {
+          const idx = Number(btn.getAttribute('data-tile-index'));
+          if (indices.includes(idx)) {
+            btn.classList.add('border-gold', 'bubble-pod-active');
+          } else {
+            btn.classList.remove('border-gold', 'bubble-pod-active');
+          }
+        });
+      }
+
+      function pickOutcome() {
+        const roll = Math.random() * 100;
+        if (roll < 1.5) return { indices: [0, 1, 2, 3], resultKey: 'veg', label: 'Salad Combo!' };
+        if (roll < 3) return { indices: [4, 5, 6, 7], resultKey: 'big', label: 'Pizza Combo!' };
+        const totalWeight = TILES.reduce((s, t) => s + t.weight, 0);
+        let r = Math.random() * totalWeight;
+        for (const t of TILES) {
+          r -= t.weight;
+          if (r <= 0) return { indices: [t.index], resultKey: t.index, label: 'x' + t.mult + ' Won!' };
+        }
+        return { indices: [0], resultKey: 0, label: 'x5 Won!' };
+      }
+
+      const winnerModal = document.getElementById('winner-modal');
+      const winnerBadgeEl = document.getElementById('winner-badge');
+      const winnerIconSlot = document.getElementById('winner-icon-slot');
+      const winnerTitleEl = document.getElementById('winner-title');
+      const winnerSubEl = document.getElementById('winner-sub');
+      const winnerAmountLabelEl = document.getElementById('winner-amount-label');
+      const winnerAmountEl = document.getElementById('winner-amount');
+      const winnerOkBtn = document.getElementById('winner-ok-btn');
+
+      function hideWinnerPopup() {
+        winnerModal.classList.add('hidden');
+      }
+
+      document.getElementById('winner-close-btn').addEventListener('click', hideWinnerPopup);
+      winnerOkBtn.addEventListener('click', hideWinnerPopup);
+      winnerModal.addEventListener('click', (e) => {
+        if (e.target === winnerModal) hideWinnerPopup();
+      });
+
+      function showWinnerPopup(outcome, totalWin) {
+        winnerIconSlot.innerHTML = '';
+        if (outcome.resultKey === 'veg' || outcome.resultKey === 'big') {
+          const wrapper = document.createElement('span');
+          wrapper.innerHTML = COMBO_SVGS[outcome.resultKey];
+          const svg = wrapper.firstChild;
+          if (svg) svg.setAttribute('class', 'w-12 h-12 shrink-0');
+          winnerIconSlot.appendChild(svg);
+        } else {
+          const btn = tileButtons.find((b) => Number(b.getAttribute('data-tile-index')) === outcome.resultKey);
+          const svg = btn ? btn.querySelector('svg') : null;
+          if (svg) {
+            const clone = svg.cloneNode(true);
+            clone.setAttribute('class', 'w-12 h-12 shrink-0');
+            winnerIconSlot.appendChild(clone);
+          }
+        }
+
+        if (totalWin >= 10000) {
+          winnerBadgeEl.textContent = 'BIG WIN!';
+          winnerBadgeEl.className = 'px-2.5 py-0.5 rounded-full bg-gold text-on-gold font-label text-label-sm font-bold tracking-wide';
+        } else if (totalWin > 0) {
+          winnerBadgeEl.textContent = 'YOU WON!';
+          winnerBadgeEl.className = 'px-2.5 py-0.5 rounded-full bg-success text-on-gold font-label text-label-sm font-bold tracking-wide';
+        } else {
+          winnerBadgeEl.textContent = 'ROUND RESULT';
+          winnerBadgeEl.className = 'px-2.5 py-0.5 rounded-full bg-cosmic-card text-lavender-muted border border-cosmic-border font-label text-label-sm font-bold tracking-wide';
+        }
+
+        winnerTitleEl.textContent = outcome.label;
+        winnerSubEl.textContent = (outcome.resultKey === 'veg' || outcome.resultKey === 'big') ? 'Combo Bonus' : 'Winning Dish';
+
+        if (totalWin > 0) {
+          winnerAmountLabelEl.textContent = 'Coins Won';
+          winnerAmountEl.textContent = '+' + totalWin.toLocaleString('en-US');
+          winnerAmountEl.className = 'font-display text-display-lg-mobile text-gold tabular-nums';
+          winnerOkBtn.textContent = 'Collect';
+        } else {
+          winnerAmountLabelEl.textContent = 'No Win This Round';
+          winnerAmountEl.textContent = '0';
+          winnerAmountEl.className = 'font-display text-display-lg-mobile text-lavender-muted tabular-nums';
+          winnerOkBtn.textContent = 'Next Round';
+        }
+
+        winnerModal.classList.remove('hidden');
+      }
+
+      function runSpin() {
+        if (isSpinning) return;
+        isSpinning = true;
+        hideWinnerPopup();
+        timerLabelEl.textContent = 'Spinning';
+        timerValueEl.textContent = '•••';
+        statusBannerEl.textContent = 'Wheel spinning...';
+
+        const outcome = pickOutcome();
+        const totalSteps = 16 + outcome.indices[0];
+        let step = 0;
+
+        function nextStep() {
+          highlightPod([step % 8]);
+          playTick();
+          step++;
+          if (step <= totalSteps) {
+            setTimeout(nextStep, step > totalSteps - 5 ? 170 : 80);
+          } else {
+            highlightPod(outcome.indices);
+            let totalWin = 0;
+            outcome.indices.forEach((idx) => {
+              totalWin += (bets[idx] || 0) * TILES[idx].mult;
+            });
+            if (totalWin > 0) {
+              balance += totalWin;
+              wonToday += totalWin;
+              renderBalances();
+              playWin(totalWin >= 10000);
+              statusBannerEl.textContent = outcome.label + ' +' + totalWin.toLocaleString('en-US');
+            } else {
+              statusBannerEl.textContent = outcome.label;
+            }
+            syncWallet();
+            recentResults.unshift(outcome.resultKey);
+            recentResults = recentResults.slice(0, 6);
+            renderRecent();
+            const placedBets = Object.keys(bets)
+              .map((k) => ({ idx: Number(k), amt: bets[k] || 0 }))
+              .filter((x) => x.amt > 0)
+              .map((x) => ({ icon: TILE_ICON_KEYS[x.idx] || 'corn', bet: x.amt }));
+            if (placedBets.length > 0) {
+              const winningIcon = outcome.resultKey === 'veg'
+                ? 'salad'
+                : outcome.resultKey === 'big'
+                  ? 'pizza'
+                  : (TILE_ICON_KEYS[outcome.resultKey] || 'hotdog');
+              recordEntries.unshift({
+                round: roundCounter++,
+                timestamp: formatRecordTimestamp(),
+                selected: placedBets,
+                winning: winningIcon,
+                winCoins: totalWin
+              });
+              recordEntries = recordEntries.slice(0, 20);
+              saveHistory();
+              if (!recordModal.classList.contains('hidden')) {
+                renderRecordModal();
+              }
+              showWinnerPopup(outcome, totalWin);
+            }
+
+            setTimeout(() => {
+              hideWinnerPopup();
+              highlightPod([]);
+              bets = { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0 };
+              renderBets();
+              timeLeft = roundDuration;
+              timerLabelEl.textContent = 'Lottery Time';
+              timerValueEl.textContent = autoSpin ? timeLeft + 's' : 'Tap';
+              statusBannerEl.textContent = 'Choose the amount -> Choose food';
+              isSpinning = false;
+            }, 2400);
+          }
+        }
+        nextStep();
+      }
+
+      timerTriggerEl.addEventListener('click', runSpin);
+
+      const recordModal = document.getElementById('record-modal');
+      const recordList = document.getElementById('record-list');
+
+      function renderRecordModal() {
+        recordEntries = loadHistory();
+        recordList.innerHTML = '';
+        recordEntries.forEach((item) => {
+          const li = document.createElement('li');
+          li.className = 'record-card relative rounded-md border border-cosmic-ring/50 p-gutter-md flex flex-col gap-gutter-sm overflow-hidden';
+
+          const header = document.createElement('div');
+          header.className = 'flex items-center justify-between gap-gutter-sm pb-gutter-xs border-b border-lavender-glow/20';
+
+          const roundEl = document.createElement('span');
+          roundEl.setAttribute('data-design-text-token', 'title-md');
+          roundEl.className = 'font-display text-title-md text-on-cosmic tabular-nums';
+          roundEl.textContent = 'Round: ' + item.round;
+
+          const timeEl = document.createElement('span');
+          timeEl.setAttribute('data-design-text-token', 'body-sm');
+          timeEl.className = 'text-body-sm text-lavender-glow tabular-nums';
+          timeEl.textContent = item.timestamp || '';
+
+          header.appendChild(roundEl);
+          header.appendChild(timeEl);
+          li.appendChild(header);
+
+          const selectedRow = document.createElement('div');
+          selectedRow.className = 'flex items-center gap-gutter-sm flex-wrap relative z-10';
+
+          const selectedLabel = document.createElement('span');
+          selectedLabel.setAttribute('data-design-text-token', 'body-md');
+          selectedLabel.className = 'text-body-md text-lavender-glow w-28 shrink-0';
+          selectedLabel.textContent = 'Selected food:';
+          selectedRow.appendChild(selectedLabel);
+
+          const chipsWrap = document.createElement('div');
+          chipsWrap.className = 'flex items-center gap-gutter-xs flex-wrap';
+          const selectedItems = Array.isArray(item.selected) ? item.selected : [];
+          if (selectedItems.length === 0) {
+            const emptyPill = document.createElement('span');
+            emptyPill.className = 'inline-flex items-center rounded-sm bg-cosmic-deep/45 border border-cosmic-border/40 px-gutter-sm py-0.5 text-body-sm text-lavender-glow';
+            emptyPill.textContent = 'No bet';
+            chipsWrap.appendChild(emptyPill);
+          } else {
+            selectedItems.forEach((s) => {
+              const pill = document.createElement('span');
+              pill.className = 'inline-flex items-center gap-1 rounded-sm bg-cosmic-deep/45 border border-cosmic-border/40 px-gutter-sm py-0.5';
+              pill.innerHTML = (HISTORY_ICONS[s.icon] || HISTORY_ICONS.corn) + HIST_GREEN_COIN + '<span data-design-text-token="label-md" class="font-label text-label-md text-on-cosmic tabular-nums">' + s.bet + '</span>';
+              chipsWrap.appendChild(pill);
+            });
+          }
+          selectedRow.appendChild(chipsWrap);
+          li.appendChild(selectedRow);
+
+          const winFoodRow = document.createElement('div');
+          winFoodRow.className = 'flex items-center gap-gutter-sm relative z-10';
+
+          const winFoodLabel = document.createElement('span');
+          winFoodLabel.setAttribute('data-design-text-token', 'body-md');
+          winFoodLabel.className = 'text-body-md text-lavender-glow w-28 shrink-0';
+          winFoodLabel.textContent = 'Winning food:';
+          winFoodRow.appendChild(winFoodLabel);
+
+          const winIconWrap = document.createElement('span');
+          winIconWrap.className = 'inline-flex items-center';
+          winIconWrap.innerHTML = HISTORY_ICONS[item.winning] || HISTORY_ICONS.hotdog;
+          winFoodRow.appendChild(winIconWrap);
+          li.appendChild(winFoodRow);
+
+          const winCoinsRow = document.createElement('div');
+          winCoinsRow.className = 'flex items-center gap-gutter-sm relative z-10';
+
+          const winCoinsLabel = document.createElement('span');
+          winCoinsLabel.setAttribute('data-design-text-token', 'body-md');
+          winCoinsLabel.className = 'text-body-md text-lavender-glow w-28 shrink-0';
+          winCoinsLabel.textContent = 'Win coins:';
+          winCoinsRow.appendChild(winCoinsLabel);
+
+          const winCoinsVal = document.createElement('span');
+          winCoinsVal.className = 'inline-flex items-center gap-1';
+          winCoinsVal.innerHTML = HIST_GOLD_COIN + '<span data-design-text-token="label-lg" class="font-display text-label-lg ' + (item.winCoins > 0 ? 'text-gold' : 'text-on-cosmic') + ' tabular-nums">' + Number(item.winCoins || 0).toLocaleString('en-US') + '</span>';
+          winCoinsRow.appendChild(winCoinsVal);
+          li.appendChild(winCoinsRow);
+
+          const isWin = item.winCoins > 0;
+          const stamp = document.createElement('div');
+          stamp.setAttribute('aria-hidden', 'true');
+          stamp.className = 'pointer-events-none absolute -right-2 -bottom-2 w-20 h-20 rounded-full border-2 border-dashed ' + (isWin ? 'border-gold/45 text-gold/45' : 'border-lavender-glow/30 text-lavender-glow/30') + ' flex items-center justify-center -rotate-12';
+          stamp.innerHTML = '<span class="px-2 py-0.5 border-y ' + (isWin ? 'border-gold/45' : 'border-lavender-glow/30') + ' font-display text-label-lg tracking-wider">' + (isWin ? 'WIN' : 'LOSE') + '</span>';
+          li.appendChild(stamp);
+
+          recordList.appendChild(li);
+        });
+      }
+
+      function openRecordModal() {
+        renderRecordModal();
+        recordModal.classList.remove('hidden');
+      }
+
+      const historyBtn = document.getElementById('history-btn');
+      if (historyBtn) {
+        historyBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          openRecordModal();
+        });
+      }
+      document.getElementById('record-close-btn').addEventListener('click', () => recordModal.classList.add('hidden'));
+      recordModal.addEventListener('click', (e) => {
+        if (e.target === recordModal) recordModal.classList.add('hidden');
+      });
+
+      const settingsModal = document.getElementById('settings-modal');
+      const durationButtons = Array.from(document.querySelectorAll('[data-duration]'));
+      const autoSpinToggle = document.getElementById('settings-autospin-toggle');
+
+      document.getElementById('settings-btn').addEventListener('click', () => {
+        syncSoundUI();
+        settingsModal.classList.remove('hidden');
+      });
+      document.getElementById('settings-close-btn').addEventListener('click', () => settingsModal.classList.add('hidden'));
+      settingsModal.addEventListener('click', (e) => {
+        if (e.target === settingsModal) settingsModal.classList.add('hidden');
+      });
+
+      if (settingsMusicToggle) {
+        settingsMusicToggle.addEventListener('click', () => {
+          if (muted) {
+            muted = false;
+            musicEnabled = true;
+          } else {
+            musicEnabled = !musicEnabled;
+          }
+          syncSoundUI();
+        });
+      }
+
+      if (settingsSoundToggle) {
+        settingsSoundToggle.addEventListener('click', () => {
+          if (muted) {
+            muted = false;
+            sfxEnabled = true;
+          } else {
+            sfxEnabled = !sfxEnabled;
+          }
+          syncSoundUI();
+        });
+      }
+
+      const musicVolInput = document.getElementById('settings-music-vol');
+      const musicVolLabel = document.getElementById('settings-music-vol-label');
+      if (musicVolInput && musicVolLabel) {
+        musicVolInput.addEventListener('input', () => {
+          const val = Number(musicVolInput.value);
+          musicVolume = val / 100;
+          musicVolLabel.textContent = val + '%';
+          if (val > 0 && muted) {
+            muted = false;
+            musicEnabled = true;
+            syncSoundUI();
+          }
+        });
+      }
+
+      const sfxVolInput = document.getElementById('settings-sfx-vol');
+      const sfxVolLabel = document.getElementById('settings-sfx-vol-label');
+      if (sfxVolInput && sfxVolLabel) {
+        sfxVolInput.addEventListener('input', () => {
+          const val = Number(sfxVolInput.value);
+          sfxVolume = val / 100;
+          sfxVolLabel.textContent = val + '%';
+          if (val > 0 && muted) {
+            muted = false;
+            sfxEnabled = true;
+            syncSoundUI();
+          }
+        });
+      }
+
+      const vibeButtons = Array.from(document.querySelectorAll('[data-vibe]'));
+      vibeButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          musicVibe = btn.getAttribute('data-vibe') || 'arcade';
+          vibeButtons.forEach((b) => {
+            const active = b.getAttribute('data-vibe') === musicVibe;
+            b.className = active
+              ? 'px-2 py-0.5 rounded-full font-label text-label-sm bg-gold text-on-gold font-bold border border-gold'
+              : 'px-2 py-0.5 rounded-full font-label text-label-sm bg-cosmic-bg text-lavender-muted border border-cosmic-border';
+          });
+          if (!muted && musicEnabled) {
+            stopMusic();
+            startMusic();
+          }
+        });
+      });
+
+      durationButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          roundDuration = Number(btn.getAttribute('data-duration'));
+          durationButtons.forEach((b) => {
+            const active = Number(b.getAttribute('data-duration')) === roundDuration;
+            b.className = active
+              ? 'px-2.5 py-1 rounded-full font-label text-label-sm bg-gold text-on-gold font-bold border border-gold'
+              : 'px-2.5 py-1 rounded-full font-label text-label-sm bg-cosmic-bg text-lavender-muted border border-cosmic-border';
+          });
+          if (!isSpinning) {
+            timeLeft = roundDuration;
+            timerValueEl.textContent = autoSpin ? timeLeft + 's' : 'Tap';
+          }
+        });
+      });
+
+      autoSpinToggle.addEventListener('click', () => {
+        autoSpin = !autoSpin;
+        autoSpinToggle.setAttribute('aria-checked', String(autoSpin));
+        autoSpinToggle.className = autoSpin
+          ? 'w-12 h-7 rounded-full bg-gold border border-gold p-0.5 flex items-center justify-end transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold'
+          : 'w-12 h-7 rounded-full bg-cosmic-bg border border-cosmic-border p-0.5 flex items-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold';
+        const knob = autoSpinToggle.firstElementChild;
+        if (knob) {
+          knob.className = autoSpin
+            ? 'w-5 h-5 rounded-full bg-on-gold transition-transform'
+            : 'w-5 h-5 rounded-full bg-lavender-muted transition-transform';
+        }
+        if (!isSpinning) {
+          timerValueEl.textContent = autoSpin ? timeLeft + 's' : 'Tap';
+        }
+      });
+
+      const helpModal = document.getElementById('help-modal');
+      const helpTabRules = document.getElementById('help-tab-rules');
+      const helpTabSupport = document.getElementById('help-tab-support');
+      const helpPanelRules = document.getElementById('help-panel-rules');
+      const helpPanelSupport = document.getElementById('help-panel-support');
+      const supportTopicEl = document.getElementById('support-topic');
+      const supportMsgEl = document.getElementById('support-message-input');
+      const supportStatusEl = document.getElementById('support-status');
+
+      function setHelpTab(tab) {
+        const isRules = tab === 'rules';
+        helpTabRules.setAttribute('aria-selected', isRules ? 'true' : 'false');
+        helpTabSupport.setAttribute('aria-selected', isRules ? 'false' : 'true');
+        helpTabRules.className = isRules
+          ? 'rounded-sm bg-gold text-on-gold font-label text-label-md py-1.5 transition-colors'
+          : 'rounded-sm text-lavender-muted font-label text-label-md py-1.5 transition-colors';
+        helpTabSupport.className = !isRules
+          ? 'rounded-sm bg-gold text-on-gold font-label text-label-md py-1.5 transition-colors'
+          : 'rounded-sm text-lavender-muted font-label text-label-md py-1.5 transition-colors';
+        helpPanelRules.classList.toggle('hidden', !isRules);
+        helpPanelSupport.classList.toggle('hidden', isRules);
+      }
+
+      helpTabRules.addEventListener('click', () => setHelpTab('rules'));
+      helpTabSupport.addEventListener('click', () => setHelpTab('support'));
+
+      document.getElementById('support-submit-btn').addEventListener('click', () => {
+        const topic = supportTopicEl.value || 'Support';
+        const ticketId = '#GP-' + Math.floor(1000 + Math.random() * 9000);
+        supportStatusEl.textContent = 'Ticket ' + ticketId + ' sent for "' + topic + '".';
+        supportStatusEl.classList.remove('hidden');
+        supportMsgEl.value = '';
+      });
+
+      document.getElementById('help-btn').addEventListener('click', () => {
+        supportStatusEl.classList.add('hidden');
+        helpModal.classList.remove('hidden');
+      });
+      document.getElementById('help-close-btn').addEventListener('click', () => helpModal.classList.add('hidden'));
+      helpModal.addEventListener('click', (e) => {
+        if (e.target === helpModal) helpModal.classList.add('hidden');
+      });
+
+      const PROFILE_STORAGE_KEY = 'greedy_pro_profile';
+      const AVATAR_FRAMES = {
+        gold: 'w-14 h-14 rounded-full bg-violet-hub border-2 border-gold flex items-center justify-center shrink-0',
+        cosmic: 'w-14 h-14 rounded-full bg-cosmic-card border-2 border-cosmic-ring flex items-center justify-center shrink-0',
+        ruby: 'w-14 h-14 rounded-full bg-chip-pink/30 border-2 border-chip-pink flex items-center justify-center shrink-0',
+        emerald: 'w-14 h-14 rounded-full bg-chip-green/30 border-2 border-success flex items-center justify-center shrink-0'
+      };
+      let userProfile = { name: 'LuckyPlayer', theme: 'gold' };
+      try {
+        const rawProfile = localStorage.getItem(PROFILE_STORAGE_KEY);
+        if (rawProfile) {
+          const parsed = JSON.parse(rawProfile);
+          if (parsed && typeof parsed.name === 'string' && parsed.name.trim()) {
+            userProfile.name = parsed.name.trim().slice(0, 18);
+          }
+          if (parsed && AVATAR_FRAMES[parsed.theme]) {
+            userProfile.theme = parsed.theme;
+          }
+        }
+      } catch (e) {}
+
+      function saveProfile() {
+        try {
+          localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(userProfile));
+        } catch (e) {}
+      }
+
+      const profileModal = document.getElementById('profile-modal');
+      const profileDisplayNameEl = document.getElementById('profile-display-name');
+      const profileNameInputEl = document.getElementById('profile-name-input');
+      const profileAvatarBadgeEl = document.getElementById('profile-avatar-badge');
+      const profileTotalSpinsEl = document.getElementById('profile-total-spins');
+      const profileWinsEl = document.getElementById('profile-wins');
+      const profileBestWinEl = document.getElementById('profile-best-win');
+      const profileBalanceEl = document.getElementById('profile-balance');
+      const avatarThemeButtons = Array.from(document.querySelectorAll('[data-avatar-theme]'));
+
+      function syncProfileUI() {
+        profileDisplayNameEl.textContent = userProfile.name;
+        profileNameInputEl.value = userProfile.name;
+        profileAvatarBadgeEl.className = AVATAR_FRAMES[userProfile.theme] || AVATAR_FRAMES.gold;
+        avatarThemeButtons.forEach((btn) => {
+          const active = btn.getAttribute('data-avatar-theme') === userProfile.theme;
+          btn.classList.toggle('border-on-cosmic', active);
+          btn.classList.toggle('border-transparent', !active);
+        });
+        const entries = loadHistory();
+        const winsCount = entries.filter((e) => (e.winCoins || 0) > 0).length;
+        const bestWin = entries.reduce((max, e) => Math.max(max, e.winCoins || 0), 0);
+        profileTotalSpinsEl.textContent = String(entries.length);
+        profileWinsEl.textContent = String(winsCount);
+        profileBestWinEl.textContent = bestWin.toLocaleString('en-US');
+        profileBalanceEl.textContent = balance.toLocaleString('en-US');
+      }
+
+      document.getElementById('profile-btn').addEventListener('click', () => {
+        syncProfileUI();
+        profileModal.classList.remove('hidden');
+      });
+      document.getElementById('profile-close-btn').addEventListener('click', () => profileModal.classList.add('hidden'));
+      profileModal.addEventListener('click', (e) => {
+        if (e.target === profileModal) profileModal.classList.add('hidden');
+      });
+      document.getElementById('profile-save-btn').addEventListener('click', () => {
+        const nextName = profileNameInputEl.value.trim().slice(0, 18);
+        if (nextName) {
+          userProfile.name = nextName;
+          saveProfile();
+          syncProfileUI();
+          statusBannerEl.textContent = 'Profile saved: ' + userProfile.name;
+        }
+      });
+      avatarThemeButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const theme = btn.getAttribute('data-avatar-theme');
+          if (AVATAR_FRAMES[theme]) {
+            userProfile.theme = theme;
+            saveProfile();
+            syncProfileUI();
+          }
+        });
+      });
+
+      const rankModal = document.getElementById('rank-modal');
+      const rankList = document.getElementById('rank-list');
+      document.getElementById('rank-btn').addEventListener('click', () => {
+        const leaders = [
+          { name: 'LuckyChef', score: 2450000, isSelf: false },
+          { name: 'RoyalStar', score: 1180000, isSelf: false },
+          { name: 'GoldSpinner', score: 640000, isSelf: false },
+          { name: userProfile.name + ' (You)', score: wonToday, isSelf: true }
+        ].sort((a, b) => b.score - a.score);
+        rankList.innerHTML = '';
+        leaders.forEach((player, idx) => {
+          const li = document.createElement('li');
+          li.className = 'flex items-center justify-between rounded-sm bg-cosmic-card px-gutter-md py-gutter-sm';
+          const left = document.createElement('span');
+          left.className = player.isSelf ? 'font-label text-label-md text-gold' : 'text-body-sm text-on-cosmic';
+          left.textContent = '#' + (idx + 1) + ' · ' + player.name;
+          const right = document.createElement('span');
+          right.className = 'font-label text-label-md text-success tabular-nums';
+          right.textContent = player.score.toLocaleString('en-US');
+          li.appendChild(left);
+          li.appendChild(right);
+          rankList.appendChild(li);
+        });
+        rankModal.classList.remove('hidden');
+      });
+      document.getElementById('rank-close-btn').addEventListener('click', () => rankModal.classList.add('hidden'));
+      rankModal.addEventListener('click', (e) => {
+        if (e.target === rankModal) rankModal.classList.add('hidden');
+      });
+
+      setInterval(() => {
+        if (isSpinning || !autoSpin) return;
+        timeLeft -= 1;
+        if (timeLeft <= 0) {
+          runSpin();
+        } else {
+          timerValueEl.textContent = timeLeft + 's';
+        }
+      }, 1000);
+    })();
+  </script>
+
+
+</body></html>
