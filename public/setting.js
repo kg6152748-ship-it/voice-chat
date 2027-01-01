@@ -318,3 +318,33 @@ addEventListener('DOMContentLoaded', () => {
     sock.on('disconnect', () => list.replaceChildren());
   };
 });
+
+// फ़ोन का Back button: app से बाहर फेंकने के बजाय एक कदम पीछे
+(() => {
+  const guard = () => { if (!history.state?.guard) history.pushState({ guard: 1 }, ''); };
+  // Chrome तभी मानता है जब user के tap के बाद जोड़ा जाए
+  addEventListener('click', guard, true);
+
+  function goBack() {
+    const shown = id => { const e = document.getElementById(id); return e && !e.hidden ? e : null; };
+    const over = document.querySelector('.sheet') || shown('gbox') || shown('setbox');
+    if (over) return over.remove(), true;
+    const frame = document.querySelector('iframe[src$=".html"]');
+    if (frame) return frame.parentElement.querySelector('button').click(), true;
+    const rocket = shown('rbox');
+    if (rocket) return rocket.hidden = true, true;
+    if (typeof socket !== 'undefined' && socket && shown('start') === null) return $('leave').click(), true;
+    if (shown('login') === null && shown('joinbox') === null) return $('navRooms').click(), true;
+    return false;
+  }
+
+  addEventListener('popstate', () => {
+    if (history.state?.guard) return;
+    if (goBack()) return guard();
+    const tip = document.createElement('div');
+    tip.textContent = 'बाहर जाने के लिए Back दोबारा दबाएँ';
+    tip.style.cssText = 'position:fixed;left:24px;right:24px;bottom:100px;z-index:60;padding:12px;border-radius:24px;text-align:center;background:#000c;color:#fff';
+    document.body.append(tip);
+    setTimeout(() => tip.remove(), 2000);
+  });
+})();
