@@ -49,6 +49,9 @@ const userId = async user => {
   await db('SET', 'uid:' + user, id);
   return id;
 };
+// Render के Environment में ADMIN_EMAIL = मालिक का Gmail
+const isAdmin = async user => Boolean(process.env.ADMIN_EMAIL) &&
+  String(await db('GET', 'email:' + user)) === process.env.ADMIN_EMAIL.trim().toLowerCase();
 const myRoom = async user => {
   const id = await db('GET', 'owner:' + user);
   return id ? getRoom(id) : null;
@@ -117,7 +120,7 @@ app.post('/me', async (req, res) => {
     const user = await sessionUser(session);
     if (!user) return res.status(401).json({ error: 'login' });
     await db('SET', 'session:' + session, user, 'EX', 2592000); // 30 दिन फिर से
-    res.json({ session, ...await getProfile(user), uid: await userId(user), saved: DB_ON });
+    res.json({ session, ...await getProfile(user), uid: await userId(user), admin: await isAdmin(user), saved: DB_ON });
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: 'db' });
@@ -151,7 +154,8 @@ app.post('/login', async (req, res) => {
     }
     const session = crypto.randomUUID();
     await db('SET', 'session:' + session, user.sub, 'EX', 2592000); // 30 दिन
-    res.json({ session, ...profile, uid: await userId(user.sub), saved: DB_ON });
+    if (user.email_verified) await db('SET', 'email:' + user.sub, String(user.email).toLowerCase());
+    res.json({ session, ...profile, uid: await userId(user.sub), admin: await isAdmin(user.sub), saved: DB_ON });
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: 'db' });
@@ -182,6 +186,11 @@ app.post('/wallet', async (req, res) => {
     const user = await sessionUser(req.body?.session);
     if (!user) return res.status(401).json({ error: 'login' });
     let coins = await balance(user);
+    if (req.body.topup) {
+      if (!await isAdmin(user)) return res.status(403).json({ error: 'admin' });
+      coins += 10000000;
+      await db('SET', 'coins:' + user, coins);
+    }
     const delta = req.body.delta;
     if (Number.isSafeInteger(delta) && delta) {
       coins = Math.max(0, coins + delta); // game की जीत-हार
@@ -275,6 +284,7 @@ io.on('connection', socket => {
         return socket.emit('needpass');
       }
     }
+    if (target.blocked?.includes(user)) return socket.emit('kicked', 'इस room के मालिक ने आपको block किया है');
     cfg[target.id] = target;
     socket.data = { user, uid: profile.uid, name: profile.name, photo: profile.photo, room: target.id, host: target.owner === user };
     socket.join(channel(target.id));
@@ -403,6 +413,29 @@ io.on('connection', socket => {
     if (!inRoom() || typeof done !== 'function') return;
     try {
       done({ log: await getLog(room()), perk: await getPerk(socket.data.user) });
+    } catch (e) {
+      console.error(e);
+    }
+  });
+
+  // मालिक किसी को निकाले या block करे
+  socket.on('kick', async d => {
+    if (!inRoom() || !socket.data.host || !d) return;
+    try {
+      const id = room();
+      const r = await getRoom(id);
+      if (d.unblock) {
+        delete r.blocked;
+      } else {
+        const s = io.sockets.adapter.rooms.get(channel(id))?.has(d.id) && io.sockets.sockets.get(d.id);
+        if (!s || s.data.user === socket.data.user) return;
+        if (d.block) r.blocked = [...new Set([...(r.blocked || []), s.data.user])].slice(-200);
+        toRoom().emit('chat', { text: `${s.data.name} को room से ${d.block ? 'block कर दिया गया' : 'निकाला गया'}` });
+        s.emit('kicked', d.block ? 'आपको block कर दिया गया है' : 'मालिक ने आपको room से निकाला');
+        s.disconnect(true);
+      }
+      await db('HSET', 'rooms', id, JSON.stringify(r));
+      cfg[id] = r;
     } catch (e) {
       console.error(e);
     }
