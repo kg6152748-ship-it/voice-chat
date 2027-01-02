@@ -246,9 +246,6 @@ let wanted = null; // profile card से चुना user
           o.start(t);
           o.stop(t + 0.4);
         });
-        const u = new SpeechSynthesisUtterance(text);
-        u.lang = 'hi-IN';
-        speechSynthesis.speak(u);
       } catch (e) {}
     };
     const banner = (icon, text, cls, extra) => {
@@ -408,7 +405,7 @@ addEventListener('DOMContentLoaded', () => {
     if (!p.photo) pic.textContent = (p.name || '?')[0];
     if (p.photo) pic.style.backgroundImage = `url("${p.photo}")`;
     el('h3', card, p.name);
-    el('small', card, (n ? 'Seat ' + n : 'Host') + (p.uid ? ' · ID: ' + p.uid : '') + (p.level ? ' · Lv.' + p.level : ''));
+    el('small', card, (n ? 'Seat ' + n : 'Host') + (p.uid ? ' · ID: ' + p.uid : ''));
     const row = el('div', card, '', 'row');
     if (p.id === socket.id) button(row, 'Mic छोड़ें', () => { micOn = false; socket.emit('unseat'); });
     if (p.id === socket.id) button(row, 'Mic चालू / बंद', () => $('mic').click());
@@ -421,22 +418,6 @@ addEventListener('DOMContentLoaded', () => {
       $('gopen').click();
     });
   }, true);
-});
-
-// 🏅 seat पर level
-addEventListener('DOMContentLoaded', () => {
-  const old = drawSeats;
-  drawSeats = () => {
-    old();
-    for (const [n, p] of Object.entries(seats)) {
-      const seat = $('seats').children[n];
-      if (!seat || !p.level) continue;
-      const tag = document.createElement('small');
-      tag.className = 'lvtag';
-      tag.textContent = 'Lv.' + p.level;
-      seat.append(tag);
-    }
-  };
 });
 
 // 🧧 Lucky Bag: पूरे app में पट्टी, room में Open box, फिर details

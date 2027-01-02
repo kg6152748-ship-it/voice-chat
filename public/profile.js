@@ -374,6 +374,15 @@ async function openUser(id, action, type) {
       const [following, fans] = $('pstats').querySelectorAll('b');
       following.textContent = d.following;
       fans.textContent = d.followers;
+      // ID 101 को Profile टैब पर ही coin add बटन
+      if (d.uid === '101' && !document.getElementById('coinadd')) {
+        const c = document.createElement('button');
+        c.id = 'coinadd';
+        c.className = 'item';
+        c.innerHTML = '<i>🪙</i>Coin Add करें<em>›</em>';
+        c.onclick = coinBox;
+        item.after(c);
+      }
       let badges = document.getElementById('mybadges');
       if (!badges) {
         badges = document.createElement('div');
