@@ -293,6 +293,23 @@ const userPage = async (me, user) => {
 };
 
 // action: खाली = सिर्फ़ देखना
+// 🪙 सिर्फ़ ID 101 किसी भी user के wallet में coins डाल सकती है
+app.post('/addcoins', async (req, res) => {
+  try {
+    const { session, id, amount } = req.body || {};
+    const me = await sessionUser(session);
+    if (!me) return res.status(401).json({ error: 'login' });
+    if (await userId(me) !== '101') return res.status(403).json({ error: 'सिर्फ़ ID 101 ऐसा कर सकती है' });
+    if (![5, 10, 15, 20, 25, 30, 50, 80, 100].includes(amount)) return res.status(400).json({ error: 'गलत amount' });
+    const user = await db('GET', 'uidof:' + String(id).trim());
+    if (!user) return res.status(404).json({ error: 'इस ID का कोई user नहीं मिला' });
+    await addCoins(user, amount * 1000000);
+    res.json({ coins: await balance(user), name: (await getProfile(user))?.name || '' });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: 'db' });
+  }
+});
 app.post('/user', async (req, res) => {
   try {
     const { session, id, action, type } = req.body || {};
