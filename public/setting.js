@@ -683,7 +683,7 @@ addEventListener('DOMContentLoaded', () => {
 
 // 👑 सिर्फ़ ID 101: YARO Super Admin frame, Official tag, सुनहरा नाम
 addEventListener('DOMContentLoaded', () => {
-  const VIP = '101';
+  const VIP = ['101', '100'];
   const css = document.createElement('style');
   css.textContent = `
   .fr101 { --f: 92px; position: relative; flex: none; width: var(--f); height: calc(var(--f) * .92); left: 50%; transform: translateX(-50%); }
@@ -710,13 +710,13 @@ addEventListener('DOMContentLoaded', () => {
     return t;
   };
   // photo के चारों तरफ़ frame लगाओ
-  const frame = el => {
+  const frame = (el, uid) => {
     const wrap = document.createElement('div');
     wrap.className = 'fr101';
     el.replaceWith(wrap);
     const img = document.createElement('img');
     img.className = 'f101';
-    img.src = '/frame101.png';
+    img.src = `/frame${uid}.png`;
     img.alt = '';
     wrap.append(el, img);
     return wrap;
@@ -728,8 +728,8 @@ addEventListener('DOMContentLoaded', () => {
     draw();
     for (const [n, p] of Object.entries(seats)) {
       const seat = $('seats').children[n];
-      if (!seat || p.uid !== VIP) continue;
-      frame(seat.querySelector('.circle'));
+      if (!seat || !VIP.includes(p.uid)) continue;
+      frame(seat.querySelector('.circle'), p.uid);
       seat.querySelector('span').classList.add('gold101');
     }
   };
@@ -738,8 +738,8 @@ addEventListener('DOMContentLoaded', () => {
   $('seats').addEventListener('click', e => {
     const p = seats[[...$('seats').children].indexOf(e.target.closest('#seats > *'))];
     const card = document.querySelector('.sheet .card2');
-    if (p?.uid !== VIP || !card) return;
-    frame(card.querySelector('.pic'));
+    if (!VIP.includes(p?.uid) || !card) return;
+    frame(card.querySelector('.pic'), p.uid);
     const name = card.querySelector('h3');
     name.classList.add('gold101');
     name.after(tag());
@@ -749,9 +749,9 @@ addEventListener('DOMContentLoaded', () => {
   const open = enter;
   enter = p => {
     open(p);
-    if (p.uid !== VIP || $('profile').classList.contains('p101')) return;
+    if (!VIP.includes(p.uid) || $('profile').classList.contains('p101')) return;
     $('profile').classList.add('p101');
-    frame($('preview'));
+    frame($('preview'), p.uid);
     $('phead').lastElementChild.append(tag());
   };
 });

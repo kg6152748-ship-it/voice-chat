@@ -274,12 +274,12 @@ async function openUser(id, action, type) {
   const face = ava(page, d);
   const name = make('h3', page, d.name);
   // ID 101: frame, सुनहरा नाम, Official tag
-  if (d.uid === '101') {
+  if (d.uid === '101' || d.uid === '100') {
     const wrap = document.createElement('div');
     wrap.className = 'wrap101';
     face.replaceWith(wrap);
     wrap.append(face);
-    make('img', wrap).src = '/frame101.png';
+    make('img', wrap).src = `/frame${d.uid}.png`;
     name.style.color = '#b8860b';
     make('i', page, '✔ Official', 'off101').style.cssText = 'display:table;margin:2px auto 6px';
   }
