@@ -287,6 +287,7 @@ async function openUser(id, action, type) {
   const line = make('div', page, '', 'idline');
   const copy = make('span', line, 'ID: ' + d.uid + ' ⧉');
   copy.onclick = () => navigator.clipboard?.writeText(d.uid).then(() => { copy.textContent = 'ID copy हो गई ✅'; }).catch(() => {});
+  if (d.uid === '101' && window.myUid === '101') make('button', page, '🪙 Coin Add करें').onclick = coinBox;
   make('span', line, d.followers + ' followers');
   const badges = make('div', page, '', 'badges');
   make('b', badges, '🛡️ LV.' + d.level, 'lv').onclick = () => { if (d.mine) { page.remove(); openLevel(); } };
@@ -566,3 +567,35 @@ async function openChat(uid, back) {
   new MutationObserver(count).observe(box, { attributes: true, attributeFilter: ['hidden'] });
   setInterval(() => { if (!document.hidden && !$('start').hidden) count(); }, 15000);
 })();
+
+// 🪙 ID 101 का coin add बटन (server भी ID जाँचता है)
+function coinBox() {
+  const back = make('div', document.body);
+  back.style.cssText = 'position:fixed;inset:0;z-index:60;background:#0009;display:flex;align-items:center;justify-content:center';
+  const box = make('div', back);
+  box.style.cssText = 'background:#fff;color:#222;border-radius:16px;padding:18px;width:82%;max-width:320px;display:flex;flex-direction:column;gap:12px';
+  back.onclick = e => { if (e.target === back) back.remove(); };
+  make('b', box, '🪙 Wallet में Coin Add करें');
+  const id = make('input', box);
+  id.placeholder = 'User की ID डालें';
+  id.inputMode = 'numeric';
+  const amt = make('select', box);
+  for (const m of [5, 10, 15, 20, 25, 30, 50, 80, 100]) make('option', amt, m + 'M').value = m;
+  id.style.cssText = amt.style.cssText = 'font-size:16px;padding:10px;border:1px solid #ccc;border-radius:8px;background:#fff;color:#222';
+  const btn = make('button', box, 'Add करें');
+  const msg = make('div', box);
+  btn.onclick = async () => {
+    const to = id.value.trim();
+    if (!to || !confirm('ID ' + to + ' में ' + amt.value + 'M coins डालें?')) return;
+    btn.disabled = true;
+    try {
+      const r = await fetch('/addcoins', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ session, id: to, amount: Number(amt.value) }) });
+      const j = await r.json();
+      msg.textContent = r.ok ? '✅ ' + j.name + ' का balance: ' + j.coins.toLocaleString('en-IN') : '❌ ' + j.error;
+    } catch (e) {
+      msg.textContent = '❌ Network error';
+    }
+    btn.disabled = false;
+  };
+}
