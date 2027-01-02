@@ -319,42 +319,170 @@ async function openUser(id, action, type) {
     }
   }
 
-  const rel = make('div', page, '', 'box');
-  make('b', rel, '❤️ Relationship');
-  if (!d.relations.length) make('p', rel, 'अभी कोई रिश्ता नहीं');
-  for (const u of d.relations) {
-    const row = make('div', rel, '', 'person');
-    ava(row, u).onclick = () => openUser(u.uid);
-    const who = make('span', row, u.name);
-    make('small', who, REL[u.type] + ' ' + u.type + ' · ' + u.days + ' दिन · ID ' + u.uid);
-    who.onclick = () => openUser(u.uid);
-    if (d.mine) make('button', row, 'हटाएँ', 'grey').onclick = () => confirm(u.name + ' से रिश्ता हटाएँ?') && openUser(u.uid, 'remove');
-  }
+  cpSection(page, d, make, ava);
+  cpLayout(page, d, make, ava);
+}
 
-  const choose = parent => {
-    const s = make('select', parent);
-    for (const t in REL) s.add(new Option(REL[t] + ' ' + t, t));
-    return s;
+// 💞 Couple CP और 🤝 Friend CP
+function cpSection(page, d, make, ava) {
+  if (!document.getElementById('cpcss')) {
+    const css = make('style', document.head, `
+    #upage .cpicons{display:flex;gap:12px;margin:12px}
+    #upage .cpicons button{flex:1;border:0;border-radius:18px;padding:12px;color:#fff;font-weight:bold;font-size:15px;background:linear-gradient(135deg,#ff5c8a,#a445e8)}
+    #upage .cpicons button+button{background:linear-gradient(135deg,#2bb8f5,#5b5fe8)}
+    #upage .cpicons i{display:block;font-size:30px;font-style:normal}
+    #upage .couple{margin:12px;padding:18px 8px;border-radius:20px;border:3px solid #ffd369;background:linear-gradient(160deg,#7b3fd1,#d64f9d);color:#fff;display:flex;align-items:center;justify-content:space-around;text-align:center}
+    #upage .couple>div{width:35%;font-size:13px;overflow:hidden}
+    #upage .couple .ava,#upage .fgrid .ava{margin:0 auto 6px;width:64px;height:64px;line-height:64px;border-radius:50%;border:3px solid #ffe7a3;background-size:cover;background-position:center}
+    #upage .couple em{font-style:normal;font-size:38px}
+    #upage .fgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px}
+    #upage .fgrid>div{position:relative;min-width:0;min-height:130px;padding:10px 4px;border-radius:14px;background:linear-gradient(#ffc2dc,#ff86b5);color:#4a1030;text-align:center;font-size:12px;overflow:hidden}
+    #upage .fgrid .empty{background:#f1eefb;font-size:36px;line-height:110px;color:#a48bd8}
+    #upage .fgrid button{position:absolute;top:2px;right:2px;border:0;background:none;padding:4px}`);
+    css.id = 'cpcss';
+  }
+  const friends = Object.keys(REL).filter(t => t !== 'Couple');
+  const invite = types => d.mine ? cpSearch(types) : cpSearch(types, d.uid);
+  const icons = make('div', page, '', 'cpicons');
+  for (const [icon, label, types] of [['💞', 'Couple CP', ['Couple']], ['🤝', 'Friend CP', friends]]) {
+    const b = make('button', icons, label);
+    b.prepend(make('i', b, icon));
+    b.onclick = () => invite(types);
+  }
+  const person = (box, u) => {
+    ava(box, u).onclick = () => openUser(u.uid);
+    make('div', box, u.name);
   };
-  if (d.mine) {
-    const invite = make('div', page, '', 'box');
-    make('b', invite, '💌 ID डालकर invite भेजें');
-    const line = make('div', invite, '', 'line');
-    const input = make('input', line);
-    input.placeholder = 'User ID';
-    input.inputMode = 'numeric';
-    const kind = choose(line);
-    make('button', line, 'Invite').onclick = () => {
-      const to = input.value.trim();
-      if (to) openUser(to, 'invite', kind.value);
-    };
-    make('button', line, '🔍 Profile देखें', 'grey').onclick = () => { const to = input.value.trim(); if (to) openUser(to); };
+  const remove = (box, u) => {
+    if (d.mine) make('button', box, '✖').onclick = () => confirm(u.name + ' से रिश्ता हटाएँ?') && openUser(u.uid, 'remove');
+  };
+  const partner = d.relations.find(u => u.type === 'Couple');
+  make('h4', page, 'Couple');
+  const card = make('div', page, '', 'couple');
+  const left = make('div', card);
+  ava(left, d);
+  make('div', left, d.name);
+  const mid = make('div', card);
+  make('em', mid, '💍');
+  make('div', mid, partner ? partner.days + ' दिन' : 'Couple CP');
+  const right = make('div', card);
+  if (partner) {
+    person(right, partner);
+    remove(right, partner);
   } else {
-    const invite = make('div', page, '', 'box');
-    make('b', invite, '💌 ' + d.name + ' को invite भेजें');
-    const line = make('div', invite, '', 'line');
-    const kind = choose(line);
-    make('button', line, 'Invite').onclick = () => openUser(d.uid, 'invite', kind.value);
+    make('div', right, '＋', 'ava').onclick = () => invite(['Couple']);
+    make('div', right, 'खाली जगह');
+  }
+  const section = (title, types, min) => {
+    const list = d.relations.filter(u => types.includes(u.type));
+    make('h4', page, title);
+    const grid = make('div', page, '', 'fgrid');
+    for (const u of list) {
+      const box = make('div', grid);
+      person(box, u);
+      make('div', box, REL[u.type] + ' ' + u.type + ' · ' + u.days + ' दिन');
+      remove(box, u);
+    }
+    for (let n = list.length; n < Math.max(min, Math.ceil(list.length / 3) * 3); n++) make('div', grid, '＋', 'empty').onclick = () => invite(types);
+  };
+  section('Relationships', ['Bro', 'Sister'], 3);
+  section('Friend', ['Friend'], 6);
+}
+
+// ऊपर cover + दो photo, फिर Profile / Intimacy tab
+function cpLayout(page, d, make, ava) {
+  if (!document.getElementById('laycss')) {
+    make('style', document.head, `
+    #upage .cover{height:230px;position:relative;background:radial-gradient(circle at 50% 35%,#ffd1e3,#e2558f 55%,#5b2a86)}
+    #upage .hero{position:absolute;left:14px;bottom:30px;display:flex;align-items:center}
+    #upage .hero>.ava,#upage .hero>.wrap101{margin:0}
+    #upage .hero .mate{margin:0 0 0 -8px;width:70px;height:70px;line-height:64px}
+    #upage h3{margin:-22px 0 0;padding:16px 18px 2px;border-radius:22px 22px 0 0;background:#f3f6ff;position:relative;text-align:left}
+    #upage .idline,#upage .badges{justify-content:flex-start;padding:0 8px}
+    #upage .tabs{display:flex;gap:26px;padding:14px 18px 0}
+    #upage .tabs button{background:none;color:#999;font-size:18px;padding:4px 0;border-radius:0;border-bottom:3px solid transparent}
+    #upage .tabs button.on{color:#1b1f3b;font-weight:bold;border-color:#00d9d0}
+    #upage h4{margin:14px 14px 0;text-align:left;font-size:17px}`).id = 'laycss';
+  }
+  const cover = page.querySelector('.cover');
+  const hero = make('div', cover, '', 'hero');
+  hero.append(page.querySelector('.wrap101') || page.querySelector('#upage > .ava'));
+  const partner = d.relations.find(u => u.type === 'Couple');
+  if (partner) {
+    const mate = ava(hero, partner);
+    mate.classList.add('mate');
+    mate.onclick = () => openUser(partner.uid);
+  }
+  const bar = make('div', page, '', 'tabs');
+  const panes = [make('div', page), make('div', page)];
+  const stats = page.querySelector('.stats').parentElement;
+  for (const e of [...page.children]) {
+    if (e.matches('.box, .cpicons, .couple, .fgrid, h4')) panes[e === stats ? 0 : 1].append(e);
+  }
+  const show = i => {
+    window.cpTab = i;
+    panes.forEach((p, n) => { p.hidden = n !== i; bar.children[n].className = n === i ? 'on' : ''; });
+  };
+  ['Profile', 'Intimacy'].forEach((t, i) => { make('button', bar, t).onclick = () => show(i); });
+  show(d.invites.length ? 1 : window.cpTab || 0);
+}
+
+// ID search करके invite
+function cpSearch(types, fixed) {
+  const el = (tag, parent, text = '') => {
+    const e = document.createElement(tag);
+    e.textContent = text;
+    parent.append(e);
+    return e;
+  };
+  const back = el('div', document.body);
+  back.className = 'sheet';
+  back.style.cssText = 'position:fixed;inset:0;z-index:60;background:#0009;display:flex;align-items:flex-start;justify-content:center;padding-top:80px';
+  back.onclick = e => { if (e.target === back) back.remove(); };
+  const box = el('div', back);
+  box.style.cssText = 'background:#fff;color:#222;border-radius:18px;padding:16px;width:86%;max-width:340px;display:flex;flex-direction:column;gap:10px;text-align:center';
+  el('b', box, types[0] === 'Couple' ? '💞 Couple CP invite' : '🤝 Friend CP invite');
+  const input = el('input', box);
+  input.placeholder = '🔍 User की ID डालें';
+  input.inputMode = 'numeric';
+  const kind = el('select', box);
+  for (const t of types) el('option', kind, REL[t] + ' ' + t).value = t;
+  input.style.cssText = kind.style.cssText = 'font-size:16px;padding:11px;border:1px solid #ccc;border-radius:22px;background:#fff;color:#222';
+  const find = el('button', box, 'Search');
+  const out = el('div', box);
+  find.style.cssText = 'border:0;border-radius:22px;padding:11px;background:#00d9d0;color:#fff;font-weight:bold';
+  const api = async body => {
+    const r = await fetch('/user', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ session, ...body }) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error);
+    return j;
+  };
+  find.onclick = async () => {
+    const id = fixed || input.value.trim();
+    if (!id) return;
+    out.textContent = '...';
+    try {
+      const u = await api({ id });
+      out.textContent = '';
+      el('p', out, u.name + ' · ID ' + u.uid);
+      const send = el('button', out, '💌 Invite भेजें');
+      send.style.cssText = find.style.cssText;
+      send.onclick = async () => {
+        send.disabled = true;
+        try {
+          await api({ id: u.uid, action: 'invite', type: kind.value });
+          out.textContent = '✅ Invite भेज दिया';
+        } catch (e) {
+          out.textContent = '❌ ' + e.message;
+        }
+      };
+    } catch (e) {
+      out.textContent = '❌ ' + e.message;
+    }
+  };
+  if (fixed) {
+    input.hidden = find.hidden = true;
+    find.onclick();
   }
 }
 
