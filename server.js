@@ -50,13 +50,19 @@ const userId = async user => {
     await db('SET', 'uidof:' + id, user);
     await db('SET', 'uid:' + user, id);
   }
+  // खास ID 100
+  if (String(id) === '119692931') {
+    id = '100';
+    await db('SET', 'uidof:' + id, user);
+    await db('SET', 'uid:' + user, id);
+  }
   if (id) return String(id);
   do id = String(crypto.randomInt(100000000, 1000000000)); while (await db('GET', 'uidof:' + id));
   await db('SET', 'uidof:' + id, user);
   await db('SET', 'uid:' + user, id);
   return id;
 };
-const isRoomAdmin = (list, uid) => (list || []).includes(uid) || (uid === '101' && (list || []).includes('323536488'));
+const isRoomAdmin = (list, uid) => (list || []).includes(uid) || (uid === '101' && (list || []).includes('323536488')) || (uid === '100' && (list || []).includes('119692931'));
 // Render के Environment में ADMIN_EMAIL = मालिक का Gmail
 const isAdmin = async user => Boolean(process.env.ADMIN_EMAIL) &&
   String(await db('GET', 'email:' + user)) === process.env.ADMIN_EMAIL.trim().toLowerCase();
@@ -620,7 +626,7 @@ io.on('connection', socket => {
       if (socket.data.host) {
         if (d.unlock) delete r.pass;
         else if (d.pass) r.pass = hash(cut(d.pass, 20));
-        r.admins = (String(d.admins || '').match(/\b(\d{9}|101)\b/g) || []).slice(0, 10);
+        r.admins = (String(d.admins || '').match(/\b(\d{9}|101|100)\b/g) || []).slice(0, 10);
       }
       await db('HSET', 'rooms', id, JSON.stringify(r));
       cfg[id] = r;
